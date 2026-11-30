@@ -1,0 +1,73 @@
+import type { ArticlePayload, CommentType, Me, PublicComment, ReportReason } from '@tldr/shared';
+
+export type DisplayMode = 'badge' | 'inline' | 'tooltip';
+
+export interface Settings {
+  /** null = follow the browser language */
+  lang: 'he' | 'en' | null;
+  mode: DisplayMode;
+  minScore: number;
+  disabledSites: string[];
+}
+
+export const DEFAULT_SETTINGS: Settings = { lang: null, mode: 'badge', minScore: -5, disabledSites: [] };
+
+export interface AuthState {
+  me: Me | null;
+  signedIn: boolean;
+}
+
+/** Messages from content script / popup / options → background. */
+export type Msg =
+  | { type: 'lookup'; urls: string[] }
+  | { type: 'pageSeen'; url: string }
+  | { type: 'article'; url: string }
+  | { type: 'commentTypes' }
+  | { type: 'post'; url: string; title: string | null; commentType: string; body: string }
+  | { type: 'edit'; id: string; commentType?: string; body?: string; url: string }
+  | { type: 'delete'; id: string; url: string }
+  | { type: 'vote'; id: string; value: -1 | 0 | 1; url?: string }
+  | { type: 'report'; id: string; reason: ReportReason }
+  | { type: 'state'; ids: string[] }
+  | { type: 'auth' }
+  | { type: 'signIn'; provider: 'google' | 'facebook' | 'dev'; devUser?: string }
+  | { type: 'signOut' }
+  | { type: 'nickname'; nickname: string }
+  | { type: 'openOptions' };
+
+export interface LookupHit {
+  /** index into the request's `urls` */
+  i: number;
+  hash: string;
+  comments: PublicComment[];
+}
+
+export interface Result<T> {
+  ok: boolean;
+  data?: T;
+  error?: string;
+}
+
+export interface Responses {
+  lookup: LookupHit[];
+  pageSeen: null;
+  article: ArticlePayload & { hash: string | null };
+  commentTypes: CommentType[];
+  post: { hash: string };
+  edit: null;
+  delete: null;
+  vote: { up: number; down: number; score: number; myVote: -1 | 0 | 1 };
+  report: null;
+  state: { votes: Record<string, number>; mine: string[] };
+  auth: AuthState;
+  signIn: AuthState;
+  signOut: AuthState;
+  nickname: AuthState;
+  openOptions: null;
+}
+
+/** Content script → page info, answered by the content script for the popup. */
+export interface PageInfo {
+  url: string;
+  title: string | null;
+}

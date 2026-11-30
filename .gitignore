@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.output/
+.wxt/
+.astro/
+.wrangler/
+.dev.vars
+.env
+.env.*
+!.env.example
+*.log
+test-results/
+playwright-report/

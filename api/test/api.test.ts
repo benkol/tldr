@@ -1,0 +1,246 @@
+import { describe, expect, it } from 'vitest';
+import { env, exports as workerExports } from 'cloudflare:workers';
+const exports = workerExports as unknown as { default: { fetch(req: Request): Promise<Response> } };
+import { BloomFilter, hashNormalized, normalizeUrl } from '@tldr/shared';
+import type { ArticlePayload, BucketPayload } from '@tldr/shared';
+import { rebuildFilterIfDirty } from '../src/services';
+import type { Env } from '../src/env';
+
+const E = env as unknown as Env;
+const ORIGIN = 'http://localhost:8787';
+const ARTICLE = 'https://www.ynet.co.il/news/article/abc123';
+
+interface ReqOpts {
+  method?: string;
+  body?: unknown;
+  token?: string;
+  device?: string;
+  cookie?: string;
+}
+
+async function call(path: string, o: ReqOpts = {}) {
+  const headers: Record<string, string> = {};
+  if (o.body !== undefined) headers['Content-Type'] = 'application/json';
+  if (o.token) headers.Authorization = `Bearer ${o.token}`;
+  if (o.device) headers['X-TLDR-Device'] = o.device;
+  if (o.cookie) headers.Cookie = o.cookie;
+  const res = await exports.default.fetch(
+    new Request(`${ORIGIN}/api/v1${path}`, {
+      method: o.method ?? (o.body !== undefined ? 'POST' : 'GET'),
+      headers,
+      body: o.body !== undefined ? JSON.stringify(o.body) : undefined,
+      redirect: 'manual',
+    }),
+  );
+  return res;
+}
+
+async function json<T = any>(path: string, o: ReqOpts = {}): Promise<{ status: number; data: T }> {
+  const res = await call(path, o);
+  const text = await res.text();
+  return { status: res.status, data: text ? JSON.parse(text) : null };
+}
+
+const device = () => 'dev' + crypto.randomUUID().replace(/-/g, '') + 'xxxxxxxx';
+
+async function signIn(name: string, dev?: string, nickname: string | null = name): Promise<string> {
+  const res = await call(
+    `/auth/dev/start?client=ext&user=${name}&redirect=${encodeURIComponent('https://abcdef.chromiumapp.org/')}`,
+  );
+  expect(res.status).toBe(302);
+  const loc = res.headers.get('Location')!;
+  expect(loc.startsWith('https://abcdef.chromiumapp.org/#token=')).toBe(true);
+  const token = decodeURIComponent(loc.split('#token=')[1]);
+  if (nickname) expect((await json('/auth/nickname', { token, body: { nickname } })).status).toBe(200);
+  if (dev) await json('/auth/claim-anon', { token, device: dev, body: {} });
+  return token;
+}
+
+async function articleHash(url = ARTICLE) {
+  return hashNormalized(normalizeUrl(url)!);
+}
+
+describe('comments', () => {
+  it('lets an anonymous device comment, and finds it via filter + bucket', async () => {
+    const d = device();
+    expect((await json('/comments', { body: { url: ARTICLE, type: 'clickbait', body: 'He adopted a dog.' } })).status).toBe(401);
+
+    const posted = await json('/comments', {
+      device: d,
+      body: { url: ARTICLE + '?utm_source=fb&fbclid=xyz', title: 'You won’t believe what he did', type: 'clickbait', body: 'He adopted a dog.' },
+    });
+    expect(posted.status).toBe(201);
+    const hash = await articleHash();
+    expect(posted.data.hash).toBe(hash);
+
+    // Filter (rebuilt by cron) contains the article
+    expect(await rebuildFilterIfDirty(E)).toBe(true);
+    const filterRes = await call('/filter');
+    const filter = BloomFilter.deserialize(await filterRes.arrayBuffer());
+    expect(filter.has(hash)).toBe(true);
+    const etag = filterRes.headers.get('ETag')!;
+    expect((await call('/filter', { cookie: '' })).status).toBe(200);
+    const notModified = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/v1/filter`, { headers: { 'If-None-Match': etag } }),
+    );
+    expect(notModified.status).toBe(304);
+
+    // Bucket returns the comment without exposing the exact URL being looked up
+    const bucket = await json<BucketPayload>(`/bucket/${hash.slice(0, 3)}`);
+    expect(bucket.data.articles[hash][0].body).toBe('He adopted a dog.');
+    expect(bucket.data.articles[hash][0].author).toBeNull();
+
+    // Same author can't post twice on the same article
+    expect((await json('/comments', { device: d, body: { url: ARTICLE, type: 'misleading', body: 'Again' } })).status).toBe(409);
+
+    // Article view marks it as mine for this device only
+    const mine = await json<ArticlePayload>(`/article/${hash}`, { device: d });
+    expect(mine.data.comments[0].mine).toBe(true);
+    expect(mine.data.article?.title).toContain('believe');
+    expect(mine.data.article?.country).toBe('IL');
+    const other = await json<ArticlePayload>(`/article/${hash}`, { device: device() });
+    expect(other.data.comments[0].mine).toBe(false);
+  });
+
+  it('validates input', async () => {
+    const d = device();
+    const bad = [
+      { url: 'javascript:alert(1)', type: 'clickbait', body: 'xx' },
+      { url: ARTICLE, type: 'nope', body: 'xx' },
+      { url: ARTICLE, type: 'clickbait', body: 'x' },
+      { url: ARTICLE, type: 'clickbait', body: 'x'.repeat(281) },
+    ];
+    for (const body of bad) expect((await json('/comments', { device: d, body })).status).toBe(400);
+    const notJson = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/v1/comments`, { method: 'POST', body: 'url=x', headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }),
+    );
+    expect(notJson.status).toBe(400);
+  });
+
+  it('votes: signed-in only, not own, sorted by score then newest', async () => {
+    const url = 'https://www.mako.co.il/news/Article-111.htm';
+    const hash = await articleHash(url);
+    const alice = await signIn('alice');
+    const bob = await signIn('bob');
+    const carol = await signIn('carol');
+
+    const a = await json('/comments', { token: alice, body: { url, type: 'clickbait', body: 'Alice summary' } });
+    const b = await json('/comments', { token: bob, body: { url, type: 'misleading', body: 'Bob summary' } });
+    const aId = a.data.comment.id;
+    const bId = b.data.comment.id;
+
+    // Newest first while scores tie
+    let list = (await json<ArticlePayload>(`/article/${hash}`)).data.comments;
+    expect(list.map((x) => x.body)).toEqual(['Bob summary', 'Alice summary']);
+
+    expect((await json(`/comments/${aId}/vote`, { method: 'PUT', device: device(), body: { value: 1 } })).status).toBe(401);
+    expect((await json(`/comments/${aId}/vote`, { method: 'PUT', token: alice, body: { value: 1 } })).status).toBe(403);
+
+    const v1 = await json(`/comments/${aId}/vote`, { method: 'PUT', token: bob, body: { value: 1 } });
+    expect(v1.data).toMatchObject({ up: 1, down: 0, score: 1, myVote: 1 });
+    await json(`/comments/${aId}/vote`, { method: 'PUT', token: carol, body: { value: 1 } });
+    await json(`/comments/${bId}/vote`, { method: 'PUT', token: carol, body: { value: -1 } });
+
+    list = (await json<ArticlePayload>(`/article/${hash}`, { token: carol })).data.comments;
+    expect(list.map((x) => [x.body, x.score, x.myVote])).toEqual([
+      ['Alice summary', 2, 1],
+      ['Bob summary', -1, -1],
+    ]);
+
+    // Changing and removing a vote keeps counters exact
+    const flip = await json(`/comments/${aId}/vote`, { method: 'PUT', token: carol, body: { value: -1 } });
+    expect(flip.data).toMatchObject({ up: 1, down: 1, score: 0 });
+    const removed = await json(`/comments/${aId}/vote`, { method: 'DELETE', token: carol });
+    expect(removed.data).toMatchObject({ up: 1, down: 0, score: 1, myVote: 0 });
+
+    // Viewer state for cached popovers
+    const state = await json('/me/state', { token: bob, body: { ids: [aId, bId] } });
+    expect(state.data).toEqual({ votes: { [aId]: 1 }, mine: [bId] });
+
+    // Leaderboards: global and the news site's country
+    const il = await json(`/leaderboard?country=IL`);
+    expect(il.data.rows[0]).toMatchObject({ rank: 1, nickname: 'alice', score: 1 });
+    const all = await json(`/leaderboard?country=ALL`);
+    expect(all.data.rows.find((r: any) => r.nickname === 'alice').score).toBe(1);
+    const us = await json(`/leaderboard?country=US`);
+    expect(us.data.rows).toEqual([]);
+  });
+
+  it('only the author can edit or delete', async () => {
+    const url = 'https://www.maariv.co.il/news/Article-222';
+    const alice = await signIn('alice2');
+    const bob = await signIn('bob2');
+    const { data } = await json('/comments', { token: alice, body: { url, type: 'clickbait', body: 'First' } });
+    const id = data.comment.id;
+    expect((await json(`/comments/${id}`, { method: 'PATCH', token: bob, body: { body: 'Hacked' } })).status).toBe(403);
+    expect((await json(`/comments/${id}`, { method: 'PATCH', token: alice, body: { body: 'Edited', type: 'misleading' } })).status).toBe(200);
+    const hash = await articleHash(url);
+    expect((await json<ArticlePayload>(`/article/${hash}`)).data.comments[0]).toMatchObject({ body: 'Edited', type: 'misleading' });
+    expect((await json(`/comments/${id}`, { method: 'DELETE', token: bob })).status).toBe(403);
+    expect((await json(`/comments/${id}`, { method: 'DELETE', token: alice })).status).toBe(200);
+    expect((await json<ArticlePayload>(`/article/${hash}`)).data.comments).toEqual([]);
+    // After deleting, the author may post again
+    expect((await json('/comments', { token: alice, body: { url, type: 'clickbait', body: 'Again' } })).status).toBe(201);
+  });
+
+  it('moves anonymous comments to the account on sign-in', async () => {
+    const d = device();
+    const url = 'https://news.walla.co.il/item/3712345';
+    await json('/comments', { device: d, body: { url, type: 'clickbait', body: 'Anon then claimed' } });
+    const token = await signIn('dana', d);
+    const profile = await json('/users/DANA');
+    expect(profile.status).toBe(200);
+    expect(profile.data.comments.map((x: any) => x.body)).toEqual(['Anon then claimed']);
+    expect(profile.data.comments[0].author).toBe('dana');
+    const mine = await json('/me/comments', { token });
+    expect(mine.data.comments).toHaveLength(1);
+  });
+
+  it('nicknames are unique (case-insensitive) and validated', async () => {
+    await signIn('erez', undefined, 'Erez');
+    const t = await signIn('other', undefined, null);
+    expect((await json('/auth/nickname', { token: t, body: { nickname: 'erez' } })).status).toBe(409);
+    expect((await json('/auth/nickname', { token: t, body: { nickname: 'a' } })).status).toBe(400);
+    expect((await json('/auth/nickname', { token: t, body: { nickname: 'יוני_כהן' } })).status).toBe(200);
+  });
+
+  it('auto-hides after 5 reports; admins can restore and ban', async () => {
+    const url = 'https://www.ynet.co.il/news/article/spam1';
+    const hash = await articleHash(url);
+    const spammer = await signIn('spammer');
+    const { data } = await json('/comments', { token: spammer, body: { url, type: 'clickbait', body: 'Buy pills' } });
+    const id = data.comment.id;
+    for (let i = 0; i < 5; i++) {
+      expect((await json(`/comments/${id}/report`, { device: device(), body: { reason: 'spam' } })).status).toBe(200);
+    }
+    expect((await json<ArticlePayload>(`/article/${hash}`)).data.comments).toEqual([]);
+
+    const admin = await signIn('mod');
+    expect((await json('/admin/reports', { token: admin })).status).toBe(403);
+    await E.DB.prepare(`UPDATE users SET role = 'admin' WHERE nickname = 'mod'`).run();
+    const reports = await json('/admin/reports', { token: admin });
+    expect(reports.data.reports[0]).toMatchObject({ id, reports: 5, status: 'hidden' });
+
+    await json(`/admin/comments/${id}/status`, { token: admin, body: { status: 'visible' } });
+    expect((await json<ArticlePayload>(`/article/${hash}`)).data.comments).toHaveLength(1);
+
+    await json(`/admin/comments/${id}/ban-author`, { token: admin, body: {} });
+    expect((await json<ArticlePayload>(`/article/${hash}`)).data.comments).toEqual([]);
+    expect((await json('/comments', { token: spammer, body: { url: ARTICLE + '/x', type: 'clickbait', body: 'More' } })).status).toBe(403);
+  });
+
+  it('web sign-in sets an HttpOnly session cookie and returns to a local path only', async () => {
+    const res = await call('/auth/dev/start?client=web&user=webby&return=/en/account/');
+    expect(res.status).toBe(302);
+    expect(res.headers.get('Location')).toBe('/en/account/');
+    const cookie = (res.headers as unknown as { getSetCookie(): string[] }).getSetCookie().find((c: string) => c.startsWith('tldr_session='))!;
+    expect(cookie).toContain('HttpOnly');
+    const me = await json('/me', { cookie: cookie.split(';')[0] });
+    expect(me.data.user).toMatchObject({ nickname: null, role: 'user' });
+
+    const evil = await call('/auth/dev/start?client=web&user=webby&return=//evil.com');
+    expect(evil.headers.get('Location')).toBe('/account/');
+    const badExt = await call('/auth/dev/start?client=ext&redirect=https://evil.com/');
+    expect(badExt.status).toBe(400);
+  });
+});

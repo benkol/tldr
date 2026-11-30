@@ -1,0 +1,73 @@
+---
+import '../styles/site.css';
+import { dirOf } from '@tldr/shared';
+import { LINKS } from '../config';
+import { basePath, href, t, type Lang } from '../i18n';
+
+interface Props {
+  lang: Lang;
+  title?: string;
+  description?: string;
+}
+const { lang, title, description } = Astro.props;
+const path = basePath(Astro.url.pathname);
+const other: Lang = lang === 'he' ? 'en' : 'he';
+const name = t(lang, 'appName');
+const fullTitle = title ? `${title} · ${name}` : `${name} — ${t(lang, 'tagline')}`;
+const desc = description ?? t(lang, 'tagline');
+const nav = [
+  { path: '/', label: t(lang, 'navHome') },
+  { path: '/leaderboard/', label: t(lang, 'navLeaderboard') },
+  { path: '/account/', label: t(lang, 'navAccount') },
+];
+---
+<!doctype html>
+<html lang={lang} dir={dirOf(lang)}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={desc} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="alternate" hreflang="he" href={new URL(path, Astro.site)} />
+    <link rel="alternate" hreflang="en" href={new URL(href('en', path), Astro.site)} />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={desc} />
+    <meta property="og:image" content={new URL('/logo-512.png', Astro.site)} />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container">
+        <a class="brand" href={href(lang, '/')}>
+          <img src="/favicon.svg" alt="" width="32" height="32" />
+          <span>{name}</span>
+        </a>
+        <nav class="nav" aria-label="Main">
+          {nav.map((n) => (
+            <a href={href(lang, n.path)} aria-current={path === n.path ? 'page' : undefined}>{n.label}</a>
+          ))}
+          <a class="lang" href={href(other, path)} hreflang={other} lang={other}>{other === 'en' ? 'English' : 'עברית'}</a>
+        </nav>
+      </div>
+    </header>
+    <main>
+      <div class="container">
+        <slot />
+      </div>
+    </main>
+    <footer class="site-footer">
+      <div class="container">
+        <span>{name} · {t(lang, 'tagline')}</span>
+        <span class="end">
+          <a href={LINKS.facebook} rel="noopener">{t(lang, 'facebookPage')}</a>
+          <a href={LINKS.github} rel="noopener">{t(lang, 'github')}</a>
+          <a href={href(lang, '/privacy/')}>{t(lang, 'navPrivacy')}</a>
+        </span>
+      </div>
+    </footer>
+  </body>
+</html>

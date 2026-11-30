@@ -1,0 +1,127 @@
+---
+import Base from '../../layouts/Base.astro';
+import { LINKS } from '../../config';
+import { href, t, type Lang } from '../../i18n';
+
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+
+const copy = {
+  he: {
+    intro:
+      'כותרות שנועדו לגרום לך ללחוץ, או שמספרות רק חצי סיפור? התוסף אמ;לק מציג ליד כל קישור לכתבה את מה שהקהילה כתבה עליה — כך אפשר לדעת מה באמת יש בכתבה בלי ללחוץ.',
+    official: 'התוסף הרשמי של דף הפייסבוק אמ;לק. גרסה 2.',
+    howTitle: 'איך זה עובד',
+    steps: [
+      ['קוראים כתבה', 'פותחים את הכתבה, לוחצים על סמל אמ;לק בסרגל הדפדפן וכותבים במשפט או שניים מה הכותרת לא מספרת.'],
+      ['בוחרים סוג', 'מסמנים אם הכותרת היא קליקבייט (מסתירה את העיקר כדי שתלחצו) או מטעה (מציגה תמונה לא נכונה).'],
+      ['כולם רואים', 'בכל אתר — עמוד הבית של אתר החדשות, פייסבוק, חיפוש — יופיע תג קטן ליד כל קישור לכתבה, עם התגובות.'],
+    ],
+    typesTitle: 'שני סוגי כותרות',
+    clickbait: 'הכותרת מסתירה בכוונה את המידע החשוב כדי שתלחצו. ״לא תאמינו מה הוא עשה״.',
+    misleading: 'הכותרת נותנת רושם שונה ממה שכתוב בכתבה עצמה — מוגזם, מחוץ להקשר או פשוט לא נכון.',
+    votesTitle: 'הקהילה מדרגת',
+    votes: 'משתמשים מחוברים מצביעים על כל תגובה: מועיל או לא מועיל. התגובות הטובות עולות למעלה, ואלו שצוברות ניקוד גבוה מכניסות את הכותבים לטבלת המובילים.',
+    privacyTitle: 'פרטיות קודם כל',
+    privacy:
+      'התוסף לא שולח לשרת את הכתובות שאתם גולשים בהן. רשימה מקוצרת של הכתבות שיש עליהן תגובות נשמרת במחשב שלכם, וההתאמה נעשית שם. אפשר לכתוב גם בלי חשבון.',
+    demoHeadline: 'לא תאמינו מה הוא עשה ברגע שירד מהמטוס',
+    demoComment: 'הוא חיבק את אמא שלו.',
+    demoOther: 'המחקר נעשה על 12 עכברים, לא על בני אדם',
+    demoOtherComment: 'הממצא לא נבדק בבני אדם.',
+  },
+  en: {
+    intro:
+      'Headlines built to make you click, or that tell only half the story? TL;DR shows what the community wrote about an article right next to every link to it — so you know what’s really inside before you click.',
+    official: 'The official extension of the אמ;לק Facebook page. Version 2.',
+    howTitle: 'How it works',
+    steps: [
+      ['Read an article', 'Open the article, click the TL;DR icon in your browser toolbar, and write in a sentence or two what the headline doesn’t tell you.'],
+      ['Pick a type', 'Mark whether the headline is clickbait (hides the point so you’ll click) or misleading (gives the wrong picture).'],
+      ['Everyone sees it', 'On any site — the news homepage, Facebook, search — a small badge appears next to every link to that article, with the notes.'],
+    ],
+    typesTitle: 'Two kinds of headlines',
+    clickbait: 'The headline deliberately hides the key information so you’ll click. “You won’t believe what he did.”',
+    misleading: 'The headline gives a different impression than the article itself — exaggerated, out of context, or just wrong.',
+    votesTitle: 'The community ranks',
+    votes: 'Signed-in users vote on every note: helpful or not helpful. The best notes rise to the top, and writers of highly rated notes make the leaderboard.',
+    privacyTitle: 'Privacy first',
+    privacy:
+      'The extension never sends the addresses you browse to the server. A compact list of articles that have notes is kept on your computer, and matching happens there. You can post without an account.',
+    demoHeadline: 'You won’t believe what he did the moment he got off the plane',
+    demoComment: 'He hugged his mom.',
+    demoOther: 'Coffee cures cancer, new study finds',
+    demoOtherComment: 'The study was on 12 mice, not people.',
+  },
+}[lang];
+---
+<Base lang={lang}>
+  <section class="hero">
+    <div>
+      <img class="hero-logo" src="/favicon.svg" alt="" width="72" height="72" />
+      <h1>{t(lang, 'appName')} — {t(lang, 'tagline')}</h1>
+      <p class="lead">{copy.intro}</p>
+      <p class="muted small">{copy.official}</p>
+      <div class="cta" id="install">
+        <a class="btn btn-primary" href={LINKS.chrome}>{t(lang, 'installChrome')}</a>
+        <a class="btn btn-secondary" href={LINKS.edge}>{t(lang, 'installEdge')}</a>
+        <a class="btn btn-secondary" href={LINKS.firefox}>{t(lang, 'installFirefox')}</a>
+        <a class="btn btn-secondary" href={LINKS.github}>{t(lang, 'github')}</a>
+      </div>
+    </div>
+
+    <div class="card demo" aria-label={lang === 'he' ? 'הדגמה' : 'Demo'}>
+      <div class="demo-feed">
+        <div>
+          <a class="demo-link" href="#install">{copy.demoHeadline}</a>
+          <span class="demo-badge"><img src="/favicon.svg" alt="" /><span class="dot" style="width:6px;height:6px;border-radius:50%;background:var(--clickbait)"></span>2</span>
+        </div>
+        <div>
+          <a class="demo-link" href="#install">{copy.demoOther}</a>
+          <span class="demo-badge"><img src="/favicon.svg" alt="" /><span style="width:6px;height:6px;border-radius:50%;background:var(--misleading)"></span>1</span>
+        </div>
+      </div>
+      <div class="card demo-pop">
+        <div class="comment">
+          <div class="meta"><span class="chip clickbait">{t(lang, 'type_clickbait')}</span><bdi>dana</bdi> · ▲ 24</div>
+          <p class="body">{copy.demoComment}</p>
+        </div>
+        <div class="comment">
+          <div class="meta"><span class="chip misleading">{t(lang, 'type_misleading')}</span><bdi>yoni</bdi> · ▲ 7</div>
+          <p class="body">{copy.demoOtherComment}</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <h2>{copy.howTitle}</h2>
+  <div class="grid3">
+    {copy.steps.map(([title, text], i) => (
+      <div class="card">
+        <span class="step-num">{i + 1}</span>
+        <h3>{title}</h3>
+        <p class="muted">{text}</p>
+      </div>
+    ))}
+  </div>
+
+  <h2>{copy.typesTitle}</h2>
+  <div class="grid2">
+    <div class="card"><span class="chip clickbait">{t(lang, 'type_clickbait')}</span><p style="margin-top:10px">{copy.clickbait}</p></div>
+    <div class="card"><span class="chip misleading">{t(lang, 'type_misleading')}</span><p style="margin-top:10px">{copy.misleading}</p></div>
+  </div>
+
+  <div class="grid2" style="margin-top:16px">
+    <div class="card">
+      <h3>{copy.votesTitle}</h3>
+      <p class="muted">{copy.votes}</p>
+      <a href={href(lang, '/leaderboard/')}>{t(lang, 'leaderboard')} {lang === 'he' ? '←' : '→'}</a>
+    </div>
+    <div class="card">
+      <h3>{copy.privacyTitle}</h3>
+      <p class="muted">{copy.privacy}</p>
+      <a href={href(lang, '/privacy/')}>{t(lang, 'navPrivacy')} {lang === 'he' ? '←' : '→'}</a>
+    </div>
+  </div>
+</Base>

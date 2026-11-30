@@ -1,0 +1,13 @@
+---
+import Base from '../../layouts/Base.astro';
+import { t, type Lang } from '../../i18n';
+
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+---
+<Base lang={lang} title={t(lang, 'navAccount')}>
+  <h1>{t(lang, 'navAccount')}</h1>
+  <div id="account"><p class="muted">{t(lang, 'loading')}</p></div>
+  <script>import '../../scripts/account.ts';</script>
+</Base>

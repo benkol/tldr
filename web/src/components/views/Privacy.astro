@@ -1,0 +1,53 @@
+---
+import Base from '../../layouts/Base.astro';
+import { t, type Lang } from '../../i18n';
+
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+---
+<Base lang={lang} title={t(lang, 'navPrivacy')}>
+  <div class="prose">
+    {lang === 'he' ? (
+      <>
+        <h1>מדיניות פרטיות</h1>
+        <p class="lead">אמ;לק נבנה כך שיידע עליכם כמה שפחות.</p>
+        <h2>מה לא נשלח לשרת</h2>
+        <ul>
+          <li><strong>הכתובות שאתם גולשים בהן.</strong> התוסף מוריד מדי פעם רשימה דחוסה (Bloom filter) של כל הכתבות שיש עליהן תגובות, ובודק כל קישור בעמוד מול הרשימה במחשב שלכם.</li>
+          <li>כשקישור מתאים, התוסף מבקש מהשרת "סל" של כ־1/4096 מכל הכתבות (לפי 3 התווים הראשונים של גיבוב הכתובת), כך שהשרת לא יודע איזה קישור בדיוק ראיתם. התשובות האלו נשמרות במטמון ואינן מזוהות.</li>
+          <li>לא נשמרות כתובות IP, אין עוגיות מעקב ואין כלי אנליטיקה.</li>
+        </ul>
+        <h2>מה כן נשמר</h2>
+        <ul>
+          <li><strong>תגובות שאתם כותבים</strong> — יחד עם כתובת הכתבה וכותרתה. הן ציבוריות.</li>
+          <li><strong>חשבון</strong> — אם מתחברים עם Google או Facebook, נשמר רק מזהה מגובב (לא אימייל, לא שם, לא תמונה) והכינוי שבחרתם.</li>
+          <li><strong>בלי חשבון</strong> — התוסף יוצר מזהה אקראי במכשיר; בשרת נשמר רק הגיבוב שלו, כדי שתוכלו לערוך את התגובות שלכם ולהעביר אותן לחשבון כשתתחברו.</li>
+          <li><strong>הצבעות ודיווחים</strong> — כדי למנוע הצבעות כפולות.</li>
+        </ul>
+        <h2>מחיקה</h2>
+        <p>אפשר לערוך ולמחוק כל תגובה בעמוד "החשבון שלי" או מתוך התוסף. מחיקת תגובה מוחקת את הטקסט שלה.</p>
+      </>
+    ) : (
+      <>
+        <h1>Privacy policy</h1>
+        <p class="lead">TL;DR is built to know as little about you as possible.</p>
+        <h2>What is not sent to the server</h2>
+        <ul>
+          <li><strong>The addresses you browse.</strong> The extension periodically downloads a compact list (a Bloom filter) of every article that has notes, and checks each link on the page against it on your computer.</li>
+          <li>When a link matches, the extension asks the server for a "bucket" of about 1/4096 of all articles (by the first 3 characters of the address hash), so the server doesn’t learn which link you saw. These responses are cached and anonymous.</li>
+          <li>No IP addresses are stored, no tracking cookies, no analytics.</li>
+        </ul>
+        <h2>What is stored</h2>
+        <ul>
+          <li><strong>Notes you write</strong> — with the article address and its title. They are public.</li>
+          <li><strong>Account</strong> — if you sign in with Google or Facebook, only a hashed identifier is stored (no email, name or picture), plus the nickname you choose.</li>
+          <li><strong>Without an account</strong> — the extension creates a random identifier on your device; the server stores only its hash, so you can edit your notes and move them to an account when you sign in.</li>
+          <li><strong>Votes and reports</strong> — to prevent duplicates.</li>
+        </ul>
+        <h2>Deletion</h2>
+        <p>You can edit and delete any of your notes on the "My account" page or from the extension. Deleting a note deletes its text.</p>
+      </>
+    )}
+  </div>
+</Base>

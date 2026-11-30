@@ -1,0 +1,137 @@
+// End-to-end check of the real extension against a local dev server.
+//   1. npm run dev:api                (API + site on :8787, local D1)
+//   2. node scripts/seed-dev.mjs      (once, on a fresh local DB)
+//   3. node scripts/e2e.mjs           (builds the dev extension, drives Edge or Chrome)
+import { execSync } from 'node:child_process';
+import { createServer } from 'node:http';
+import { readFile, mkdtemp } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { chromium } from 'playwright-core';
+
+const root = path.resolve(import.meta.dirname, '..');
+const API = 'http://localhost:8787';
+const FIX_PORT = 8790;
+const FIX = `http://ynet.co.il.localhost:${FIX_PORT}`;
+
+let failures = 0;
+const check = (ok, label) => {
+  console.log(`${ok ? '✔' : '✘'} ${label}`);
+  if (!ok) failures++;
+};
+
+console.log('Building dev extension…');
+execSync('npx wxt build', { cwd: path.join(root, 'extension'), stdio: 'ignore', env: { ...process.env, WXT_API_BASE: API } });
+const extPath = path.join(root, 'extension', '.output', 'chrome-mv3');
+
+const server = createServer(async (req, res) => {
+  const file = path.join(root, 'scripts', 'fixtures', path.basename(new URL(req.url, FIX).pathname) || 'home.html');
+  try {
+    const body = await readFile(file);
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(body);
+  } catch {
+    res.writeHead(404).end('not found');
+  }
+}).listen(FIX_PORT);
+
+const executablePath = [
+  'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+  'C:/Program Files/Microsoft/Edge/Application/msedge.exe',
+  '/usr/bin/microsoft-edge',
+  '/usr/bin/chromium',
+].find((p) => existsSync(p));
+
+const context = await chromium.launchPersistentContext(await mkdtemp(path.join(os.tmpdir(), 'tldr-e2e-')), {
+  executablePath,
+  headless: false,
+  args: [`--disable-extensions-except=${extPath}`, `--load-extension=${extPath}`, '--no-first-run'],
+});
+
+try {
+  let [sw] = context.serviceWorkers();
+  sw ??= await context.waitForEvent('serviceworker', { timeout: 15000 });
+  const extId = new URL(sw.url()).host;
+  check(Boolean(extId), `extension loaded (${extId})`);
+
+  // An extension page lets us talk to the background like the popup does.
+  const ext = await context.newPage();
+  await ext.goto(`chrome-extension://${extId}/options.html`);
+  const send = (msg) => ext.evaluate((m) => chrome.runtime.sendMessage(m), msg);
+
+  // --- badges on a feed page ---
+  const page = await context.newPage();
+  await page.goto(`${FIX}/home.html`);
+  await page.waitForTimeout(3500); // filter download, lookups, the delayed feed item
+  const badgeIn = async (id) => page.locator(`#${id} [data-tldr]`).count();
+  check((await badgeIn('a1')) === 1, 'badge on ynet link despite utm/fbclid params');
+  check((await badgeIn('a2')) === 1, 'badge on Facebook-wrapped mako link');
+  check((await badgeIn('a3')) === 0, 'no badge on a link without notes');
+  check((await badgeIn('a4')) === 0, 'no badge on an image-only link');
+  check((await badgeIn('a5')) === 1, 'badge on a link added later (infinite feed)');
+  const badgeText = await page.locator('#a1 [data-tldr] .badge').textContent();
+  check(badgeText?.trim() === '2', `badge shows the count (got "${badgeText?.trim()}")`);
+
+  // --- popover ---
+  await page.locator('#a1 [data-tldr]').click();
+  await page.waitForTimeout(300);
+  check(page.url().endsWith('/home.html'), 'clicking the badge does not follow the link');
+  const bodies = await page.locator('.pop .tl-body').allTextContents();
+  check(bodies.length === 2 && bodies[0] === 'הוא חיבק את אמא שלו.', 'popover lists notes, highest score first');
+  await page.locator('.pop .tl-btn').first().click();
+  await page.waitForTimeout(300);
+  const notes = await page.locator('.pop .tl-note').allTextContents();
+  check(notes.some((n) => n.includes('להתחבר') || n.includes('Sign in to vote')), `voting asks anonymous users to sign in (${JSON.stringify(notes)})`);
+  await page.keyboard.press('Escape');
+
+  // --- anonymous post, then sign in moves it to the account ---
+  const post = await send({ type: 'post', url: `${FIX}/article.html`, title: 'הטריק שיחסוך לכם אלפי שקלים', commentType: 'clickbait', body: 'לבטל את המנוי לטלוויזיה. זה הטריק.' });
+  check(post.ok, `anonymous post accepted${post.ok ? '' : ` (${post.error})`}`);
+  await page.reload();
+  await page.waitForTimeout(2000);
+  check((await badgeIn('a6')) === 1, "author sees the new note's badge immediately");
+
+  const signIn = await send({ type: 'signIn', provider: 'dev', devUser: `e2e-${Date.now()}` });
+  check(signIn.ok && signIn.data.signedIn, `dev sign-in through identity.launchWebAuthFlow${signIn.ok ? '' : ` (${signIn.error})`}`);
+  const nick = `e2e_${Date.now() % 100000}`;
+  const named = await send({ type: 'nickname', nickname: nick });
+  check(named.ok && named.data.me.nickname === nick, 'nickname saved');
+  const profile = await (await fetch(`${API}/api/v1/users/${nick}`)).json();
+  check(profile.comments?.[0]?.body === 'לבטל את המנוי לטלוויזיה. זה הטריק.', 'anonymous note moved to the account');
+
+  // --- voting when signed in ---
+  await page.reload();
+  await page.waitForTimeout(2000);
+  await page.locator('#a1 [data-tldr]').click();
+  await page.waitForTimeout(400);
+  const upBefore = Number(await page.locator('.pop .tl-btn').first().locator('span').textContent());
+  await page.locator('.pop .tl-btn').first().click();
+  await page.waitForTimeout(700);
+  const upAfter = Number(await page.locator('.pop .tl-btn').first().locator('span').textContent());
+  check(upAfter === upBefore + 1, `helpful vote counted (${upBefore} → ${upAfter})`);
+  check((await page.locator('.pop .tl-btn').first().getAttribute('aria-pressed')) === 'true', 'vote button shows pressed');
+  await page.keyboard.press('Escape');
+
+  // --- settings: English + inline strip ---
+  await ext.evaluate(async () => {
+    const { settings } = await chrome.storage.local.get('settings');
+    await chrome.storage.local.set({ settings: { ...(settings ?? {}), lang: 'en', mode: 'inline' } });
+  });
+  await page.waitForTimeout(500);
+  const strip = await page.locator('#a1 [data-tldr] .strip').textContent();
+  check(Boolean(strip?.startsWith('TL;DR:')), `inline mode in English (${strip?.slice(0, 40)}…)`);
+
+  // --- disable on this site ---
+  await ext.evaluate(async () => {
+    const { settings } = await chrome.storage.local.get('settings');
+    await chrome.storage.local.set({ settings: { ...settings, disabledSites: ['ynet.co.il.localhost'] } });
+  });
+  await page.waitForTimeout(500);
+  check((await page.locator('[data-tldr]').count()) === 0, 'turning the site off removes everything');
+} finally {
+  await context.close();
+  server.close();
+}
+
+console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed');
+process.exit(failures ? 1 : 0);

@@ -1,0 +1,414 @@
+import { browser, defineContentScript } from '#imports';
+import {
+  DEFAULT_COMMENT_TYPES,
+  commentsLabel,
+  dirOf,
+  normalizeUrl,
+  sameSite,
+  sortComments,
+  t,
+  type CommentType,
+  type Lang,
+  type PublicComment,
+  type ViewerComment,
+} from '@tldr/shared';
+import { el } from '@tldr/shared/dom';
+import { IS_DEV, getSettings, isDisabled, langOf, send } from '../lib/client';
+import type { PageInfo, Settings } from '../lib/messages';
+import { COMMENT_CSS, TOKENS, TOKENS_DARK, logoSvg } from '../lib/styles';
+import { renderList } from '../lib/ui';
+
+const MIN_TEXT = 15;
+// Closed in production so pages can't poke at our UI; open in dev builds so tests can inspect it.
+const SHADOW_MODE: ShadowRootMode = IS_DEV ? 'open' : 'closed';
+const HOST_ATTR = 'data-tldr';
+
+const SHADOW_CSS = `
+:host { all: initial; ${TOKENS} }
+@media (prefers-color-scheme: dark) { :host { ${TOKENS_DARK} } }
+* { box-sizing: border-box; }
+.badge { display: inline-flex; align-items: center; gap: 3px; margin-inline-start: 6px; padding: 1px 6px 1px 3px;
+  border-radius: 999px; background: var(--tl-surface); border: 1px solid var(--tl-line); color: var(--tl-ink);
+  font: 600 11px/1.4 var(--tl-font); cursor: pointer; vertical-align: middle; white-space: nowrap; }
+.badge:hover, .badge:focus-visible { border-color: var(--tl-bronze); outline: none; }
+.badge .dot { width: 6px; height: 6px; border-radius: 50%; }
+.strip { display: block; margin-top: 4px; padding: 4px 8px; border-inline-start: 3px solid var(--tl-bronze);
+  background: var(--tl-surface); color: var(--tl-ink); font: 13px/1.45 var(--tl-font); cursor: pointer; border-radius: 4px; text-align: start; }
+.strip b { font-weight: 600; }
+.strip .more { color: var(--tl-muted); white-space: nowrap; }
+.pop { position: fixed; z-index: 2147483647; width: min(360px, calc(100vw - 16px)); max-height: min(420px, 70vh); overflow: auto;
+  background: var(--tl-surface); color: var(--tl-ink); border: 1px solid var(--tl-line); border-radius: var(--tl-radius);
+  box-shadow: 0 10px 30px rgba(0,0,0,.18); padding: 10px 14px 12px; font-family: var(--tl-font); text-align: start; }
+.pop header { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; padding-bottom: 6px; border-bottom: 1px solid var(--tl-line); margin-bottom: 2px; }
+.pop header .count { color: var(--tl-muted); font-weight: 400; }
+.pop header .x { margin-inline-start: auto; }
+${COMMENT_CSS}
+`;
+
+interface Ctx {
+  settings: Settings;
+  lang: Lang;
+  types: CommentType[];
+  signedIn: boolean;
+}
+
+export default defineContentScript({
+  matches: ['<all_urls>'],
+  runAt: 'document_idle',
+  async main() {
+    // Popup asks the page which article it is.
+    browser.runtime.onMessage.addListener((msg: { type?: string }, _sender, sendResponse: (r: PageInfo) => void) => {
+      if (msg?.type === 'getPageInfo') {
+        sendResponse(pageInfo());
+        return true;
+      }
+      return undefined;
+    });
+
+    let settings = await getSettings();
+    if (isDisabled(settings, location.hostname)) return;
+
+    const ctx: Ctx = { settings, lang: langOf(settings), types: DEFAULT_COMMENT_TYPES, signedIn: false };
+    void send({ type: 'commentTypes' }).then((r) => r.ok && r.data && (ctx.types = r.data));
+    void send({ type: 'auth' }).then((r) => r.ok && r.data && (ctx.signedIn = r.data.signedIn));
+    void send({ type: 'pageSeen', url: pageInfo().url });
+
+    const scanner = new Scanner(ctx);
+    scanner.scanAll();
+
+    browser.storage.onChanged.addListener((changes, area) => {
+      if (area !== 'local') return;
+      if (changes.settings) {
+        settings = { ...settings, ...(changes.settings.newValue as Settings) };
+        ctx.settings = settings;
+        ctx.lang = langOf(settings);
+        if (isDisabled(settings, location.hostname)) scanner.removeAll();
+        else scanner.rerender();
+      }
+      if (changes.token) ctx.signedIn = Boolean(changes.token.newValue);
+    });
+  },
+});
+
+/** The article this page is: canonical / og:url when it's on the same site, else the location. */
+function pageInfo(): PageInfo {
+  const candidates = [
+    document.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.href,
+    document.querySelector<HTMLMetaElement>('meta[property="og:url"]')?.content,
+  ];
+  let url = location.href;
+  for (const c of candidates) {
+    if (!c) continue;
+    try {
+      const u = new URL(c, location.href);
+      if (/^https?:$/.test(u.protocol) && sameSite(u.hostname, location.hostname)) {
+        url = u.href;
+        break;
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+  const title =
+    document.querySelector<HTMLMetaElement>('meta[property="og:title"]')?.content?.trim() || document.title.trim() || null;
+  return { url, title };
+}
+
+/** The element inside the link that holds the headline text, so the badge sits right after the words. */
+function headlineElement(a: HTMLAnchorElement): Element {
+  let best: Element = a;
+  const walker = document.createTreeWalker(a, NodeFilter.SHOW_TEXT);
+  let longest = 0;
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    const len = n.textContent?.trim().length ?? 0;
+    if (len > longest && n.parentElement) {
+      longest = len;
+      best = n.parentElement;
+    }
+  }
+  return best;
+}
+
+class Scanner {
+  private seen = new WeakSet<HTMLAnchorElement>();
+  private queue = new Set<HTMLAnchorElement>();
+  private flushTimer: number | undefined;
+  private mutationTimer: number | undefined;
+  /** anchor → its comments and UI host */
+  private attached = new Map<HTMLAnchorElement, { comments: PublicComment[]; host: HTMLElement | null; hash: string }>();
+  private io: IntersectionObserver;
+  private popover: Popover;
+  private selfUrl = normalizeUrl(location.href);
+
+  constructor(private ctx: Ctx) {
+    this.popover = new Popover(ctx);
+    this.io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          if (!e.isIntersecting) continue;
+          this.io.unobserve(e.target);
+          this.queue.add(e.target as HTMLAnchorElement);
+        }
+        this.scheduleFlush();
+      },
+      { rootMargin: '800px 0px' },
+    );
+    new MutationObserver(() => {
+      clearTimeout(this.mutationTimer);
+      this.mutationTimer = window.setTimeout(() => this.scanAll(), 500);
+    }).observe(document.documentElement, { childList: true, subtree: true });
+  }
+
+  scanAll() {
+    for (const a of document.querySelectorAll<HTMLAnchorElement>('a[href]')) {
+      if (this.seen.has(a)) continue;
+      this.seen.add(a);
+      if (!this.isCandidate(a)) continue;
+      this.io.observe(a);
+    }
+  }
+
+  private isCandidate(a: HTMLAnchorElement): boolean {
+    if (a.closest(`[${HOST_ATTR}]`)) return false;
+    if (!/^https?:/.test(a.href)) return false;
+    const text = (a.textContent ?? '').replace(/\s+/g, ' ').trim();
+    if (text.length < MIN_TEXT) return false;
+    // Links to the page itself (e.g. on the article page) don't need a badge.
+    if (this.selfUrl && normalizeUrl(a.href) === this.selfUrl) return false;
+    return true;
+  }
+
+  private scheduleFlush() {
+    if (this.flushTimer) return;
+    this.flushTimer = window.setTimeout(() => {
+      this.flushTimer = undefined;
+      void this.flush();
+    }, 250);
+  }
+
+  private async flush() {
+    const anchors = [...this.queue].slice(0, 300);
+    anchors.forEach((a) => this.queue.delete(a));
+    if (this.queue.size) this.scheduleFlush();
+    const urls = [...new Set(anchors.map((a) => a.href))];
+    if (!urls.length) return;
+    const res = await send({ type: 'lookup', urls });
+    if (!res.ok || !res.data) return;
+    const byUrl = new Map(res.data.map((h) => [urls[h.i], h]));
+    for (const a of anchors) {
+      const hit = byUrl.get(a.href);
+      if (!hit || !a.isConnected) continue;
+      this.attached.set(a, { comments: hit.comments, host: null, hash: hit.hash });
+      this.render(a);
+    }
+  }
+
+  private visible(comments: PublicComment[]): PublicComment[] {
+    return sortComments(comments.filter((c) => c.score >= this.ctx.settings.minScore));
+  }
+
+  private render(a: HTMLAnchorElement) {
+    const entry = this.attached.get(a);
+    if (!entry) return;
+    entry.host?.remove();
+    entry.host = null;
+    a.style.removeProperty('text-decoration');
+    const comments = this.visible(entry.comments);
+    if (!comments.length) return;
+    const { lang } = this.ctx;
+    const mode = this.ctx.settings.mode;
+
+    if (mode === 'tooltip') {
+      a.style.setProperty('text-decoration', 'underline dotted #8a6a42', 'important');
+      if (!a.dataset.tldrHover) {
+        a.dataset.tldrHover = '1';
+        a.addEventListener('mouseenter', () => {
+          const e = this.attached.get(a);
+          if (e && this.ctx.settings.mode === 'tooltip') this.popover.hoverOpen(a, this.visible(e.comments), a.href);
+        });
+        a.addEventListener('mouseleave', () => this.popover.hoverLeave());
+      }
+      return;
+    }
+
+    const host = el('span', { [HOST_ATTR]: '' });
+    const root = host.attachShadow({ mode: SHADOW_MODE });
+    root.append(el('style', null, SHADOW_CSS));
+    const types = this.ctx.types;
+    const top = comments[0]!;
+    const color = types.find((x) => x.code === top.type)?.color ?? '#8a6a42';
+
+    let trigger: HTMLElement;
+    if (mode === 'inline') {
+      host.style.display = 'block';
+      trigger = el(
+        'span',
+        { class: 'strip', role: 'button', tabindex: '0', dir: dirOf(lang), 'aria-label': commentsLabel(lang, comments.length) },
+        el('b', null, t(lang, 'appName'), ': '),
+        el('span', { dir: 'auto' }, top.body),
+        comments.length > 1 ? el('span', { class: 'more' }, ' · ', t(lang, 'showMore', { n: comments.length - 1 })) : null,
+      );
+    } else {
+      trigger = el(
+        'span',
+        { class: 'badge', role: 'button', tabindex: '0', title: commentsLabel(lang, comments.length), 'aria-label': `${t(lang, 'appName')}: ${commentsLabel(lang, comments.length)}` },
+      );
+      trigger.insertAdjacentHTML('beforeend', logoSvg(14));
+      trigger.append(el('span', { class: 'dot', style: { background: color } }), String(comments.length));
+    }
+    root.append(trigger);
+
+    // The host lives inside the link: stop the click from navigating or reaching site handlers.
+    const stop = (e: Event) => {
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    for (const ev of ['mousedown', 'mouseup', 'pointerdown', 'pointerup', 'touchstart'] as const) {
+      host.addEventListener(ev, (e) => e.stopPropagation());
+    }
+    host.addEventListener('click', (e) => {
+      stop(e);
+      this.popover.toggle(trigger, this.visible(entry.comments), a.href);
+    });
+    host.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        stop(e);
+        this.popover.toggle(trigger, this.visible(entry.comments), a.href);
+      }
+    });
+    host.addEventListener('mouseenter', () => this.popover.hoverOpen(trigger, this.visible(entry.comments), a.href));
+    host.addEventListener('mouseleave', () => this.popover.hoverLeave());
+
+    headlineElement(a).append(host);
+    entry.host = host;
+  }
+
+  rerender() {
+    this.popover.close();
+    for (const a of this.attached.keys()) this.render(a);
+  }
+
+  removeAll() {
+    this.popover.close();
+    for (const [a, e] of this.attached) {
+      e.host?.remove();
+      a.style.removeProperty('text-decoration');
+    }
+    this.attached.clear();
+  }
+}
+
+class Popover {
+  private host: HTMLElement | null = null;
+  private root: ShadowRoot | null = null;
+  private anchor: Element | null = null;
+  private pinned = false;
+  private openTimer: number | undefined;
+  private closeTimer: number | undefined;
+
+  constructor(private ctx: Ctx) {
+    document.addEventListener('keydown', (e) => e.key === 'Escape' && this.close());
+    document.addEventListener('click', (e) => {
+      if (this.host && !e.composedPath().includes(this.host)) this.close();
+    });
+    window.addEventListener('scroll', () => !this.pinned && this.close(), { passive: true });
+    window.addEventListener('resize', () => this.close());
+  }
+
+  toggle(anchor: Element, comments: PublicComment[], url: string) {
+    clearTimeout(this.openTimer);
+    if (this.host && this.anchor === anchor && this.pinned) return this.close();
+    this.open(anchor, comments, url);
+    this.pinned = true;
+  }
+
+  hoverOpen(anchor: Element, comments: PublicComment[], url: string) {
+    clearTimeout(this.closeTimer);
+    if (this.host && this.anchor === anchor) return;
+    clearTimeout(this.openTimer);
+    this.openTimer = window.setTimeout(() => this.open(anchor, comments, url), 350);
+  }
+
+  hoverLeave() {
+    clearTimeout(this.openTimer);
+    if (this.pinned) return;
+    this.closeTimer = window.setTimeout(() => this.close(), 300);
+  }
+
+  close() {
+    clearTimeout(this.openTimer);
+    clearTimeout(this.closeTimer);
+    this.host?.remove();
+    this.host = this.root = this.anchor = null;
+    this.pinned = false;
+  }
+
+  private open(anchor: Element, comments: PublicComment[], url: string) {
+    this.close();
+    const { lang, types } = this.ctx;
+    const host = el('div', { [HOST_ATTR]: '' });
+    const root = host.attachShadow({ mode: SHADOW_MODE });
+    root.append(el('style', null, SHADOW_CSS));
+    const listHolder = el('div');
+    const pop = el(
+      'div',
+      { class: 'pop', role: 'dialog', 'aria-label': t(lang, 'appName'), dir: dirOf(lang), lang },
+      el(
+        'header',
+        null,
+        el('span', { class: 'logo' }),
+        el('span', null, t(lang, 'appName')),
+        el('span', { class: 'count' }, commentsLabel(lang, comments.length)),
+        el('button', { class: 'tl-link x', type: 'button', 'aria-label': 'Close', onclick: () => this.close() }, '✕'),
+      ),
+      listHolder,
+    );
+    pop.querySelector('.logo')!.innerHTML = logoSvg(16);
+    root.append(pop);
+    host.addEventListener('mouseenter', () => clearTimeout(this.closeTimer));
+    host.addEventListener('mouseleave', () => this.hoverLeave());
+    host.addEventListener('click', () => (this.pinned = true));
+
+    const draw = (list: ViewerComment[]) => {
+      listHolder.replaceChildren(
+        renderList(list, {
+          lang,
+          types,
+          signedIn: this.ctx.signedIn,
+          url,
+          onNeedSignIn: () => {
+            const btn = el('button', { class: 'tl-btn', type: 'button', onclick: () => void send({ type: 'openOptions' }) }, t(lang, 'signIn'));
+            if (!listHolder.querySelector('.signin')) listHolder.append(el('p', { class: 'tl-note signin' }, btn));
+          },
+        }),
+      );
+    };
+    draw(comments);
+    document.documentElement.append(host);
+    this.host = host;
+    this.root = root;
+    this.anchor = anchor;
+    this.position(pop, anchor);
+
+    // Add viewer state (own votes, own comments) — only costs a request when signed in.
+    void send({ type: 'state', ids: comments.map((c) => c.id) }).then((r) => {
+      if (!r.ok || !r.data || this.root !== root) return;
+      const { votes, mine } = r.data;
+      if (!Object.keys(votes).length && !mine.length) return;
+      draw(comments.map((c) => ({ ...c, myVote: (votes[c.id] ?? 0) as -1 | 0 | 1, mine: mine.includes(c.id) })));
+    });
+  }
+
+  private position(pop: HTMLElement, anchor: Element) {
+    const r = anchor.getBoundingClientRect();
+    const w = pop.offsetWidth;
+    const h = pop.offsetHeight;
+    const gap = 6;
+    let top = r.bottom + gap;
+    if (top + h > innerHeight - 8 && r.top - gap - h > 8) top = r.top - gap - h;
+    let left = dirOf(this.ctx.lang) === 'rtl' ? r.right - w : r.left;
+    left = Math.max(8, Math.min(left, innerWidth - w - 8));
+    pop.style.top = `${Math.max(8, top)}px`;
+    pop.style.left = `${left}px`;
+  }
+}

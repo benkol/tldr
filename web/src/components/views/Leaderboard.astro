@@ -1,0 +1,15 @@
+---
+import Base from '../../layouts/Base.astro';
+import { t, type Lang } from '../../i18n';
+
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+---
+<Base lang={lang} title={t(lang, 'leaderboard')}>
+  <h1>{t(lang, 'leaderboard')}</h1>
+  <p class="lead">{lang === 'he' ? 'ניקוד = סך ההצבעות (מועיל פחות לא מועיל) על התגובות של כל משתמש. הטבלה של כל מדינה סופרת רק תגובות על כתבות מאתרי חדשות של אותה מדינה.' : 'Score = total votes (helpful minus not helpful) on each user’s notes. Each country’s board counts only notes on articles from that country’s news sites.'}</p>
+  <div id="tabs" class="tabs" role="tablist"></div>
+  <div id="board"><p class="muted">{t(lang, 'loading')}</p></div>
+  <script>import '../../scripts/leaderboard.ts';</script>
+</Base>

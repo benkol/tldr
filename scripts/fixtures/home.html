@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head><meta charset="utf-8"><title>Fixture news homepage</title>
+<style>body{font-family:Arial,sans-serif;max-width:720px;margin:40px auto;padding:0 16px} article{border-bottom:1px solid #ddd;padding:16px 0} h2{font-size:20px;margin:0} a{color:#111;text-decoration:none}</style>
+</head>
+<body>
+  <h1>חדשות היום (fixture)</h1>
+  <article id="a1">
+    <a href="https://www.ynet.co.il/news/article/seed001?utm_source=facebook&utm_medium=social&fbclid=IwAR0abc">
+      <h2>לא תאמינו מה הוא עשה ברגע שירד מהמטוס</h2>
+    </a>
+  </article>
+  <article id="a2">
+    <a href="https://l.facebook.com/l.php?u=https%3A%2F%2Fwww.mako.co.il%2Fnews-health%2FArticle-seed002.htm%3FsCh%3D31750a%26pId%3D1&h=AT0"><h2>מחקר חדש: קפה מרפא סרטן</h2></a>
+  </article>
+  <article id="a3">
+    <a href="https://www.ynet.co.il/news/article/no-comments-here"><h2>כתבה רגילה בלי תגובות בכלל</h2></a>
+  </article>
+  <article id="a4">
+    <a href="https://www.ynet.co.il/news/article/seed001"><img alt="" width="10" height="10"></a>
+  </article>
+  <article id="a6"><a href="http://ynet.co.il.localhost:8790/article.html?utm_campaign=x"><h2>הטריק שיחסוך לכם אלפי שקלים בחודש</h2></a></article>
+  <div id="later"></div>
+  <script>
+    // Simulates an infinite feed adding content after load.
+    setTimeout(() => {
+      document.getElementById('later').innerHTML =
+        '<article id="a5"><a href="https://www.maariv.co.il/news/israel/Article-seed003?from=homepage"><h2>הסוד שחברות הסלולר לא רוצות שתדעו</h2></a></article>';
+    }, 1500);
+  </script>
+</body>
+</html>

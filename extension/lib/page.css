@@ -1,0 +1,79 @@
+/* Styles for the popup and options pages (extension-owned, no shadow DOM needed). */
+:root {
+  --tl-bronze: #8a6a42;
+  --tl-bronze-dark: #5a4126;
+  --tl-bg: #fbf9f5;
+  --tl-surface: #ffffff;
+  --tl-ink: #1d1a16;
+  --tl-muted: #6b6258;
+  --tl-line: #e6dfd4;
+  --tl-focus: #2f6fd6;
+  --tl-radius: 10px;
+  --tl-font: "Heebo", "Assistant", "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --tl-bronze: #c49a63;
+    --tl-bronze-dark: #a37b4a;
+    --tl-bg: #1b1916;
+    --tl-surface: #24211d;
+    --tl-ink: #efe9e0;
+    --tl-muted: #a89e91;
+    --tl-line: #3a352e;
+    --tl-focus: #7aa7ff;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--tl-bg); color: var(--tl-ink); font: 14px/1.5 var(--tl-font); }
+body.popup { width: 380px; min-height: 200px; }
+body.options { padding: 32px 16px; }
+.wrap { padding: 14px 16px 16px; }
+.options .wrap { max-width: 640px; margin: 0 auto; background: var(--tl-surface); border: 1px solid var(--tl-line); border-radius: var(--tl-radius); padding: 24px; }
+
+.top { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.top h1 { font-size: 16px; margin: 0; }
+.top .sub { color: var(--tl-muted); font-size: 12px; }
+.top .end { margin-inline-start: auto; display: flex; gap: 6px; }
+.icon-btn { border: 1px solid var(--tl-line); background: var(--tl-surface); color: var(--tl-ink); border-radius: 8px; padding: 4px 8px; cursor: pointer; font: inherit; font-size: 13px; }
+.icon-btn:hover { border-color: var(--tl-bronze); }
+
+h2 { font-size: 13px; text-transform: none; color: var(--tl-muted); margin: 16px 0 6px; font-weight: 600; }
+.card { background: var(--tl-surface); border: 1px solid var(--tl-line); border-radius: var(--tl-radius); padding: 10px 12px; }
+.article-title { font-weight: 600; margin: 0 0 2px; }
+.article-domain { color: var(--tl-muted); font-size: 12px; margin: 0; }
+
+.types { display: flex; gap: 8px; margin: 4px 0 8px; flex-wrap: wrap; }
+.type-opt { position: relative; }
+.type-opt input { position: absolute; opacity: 0; inset: 0; }
+.type-opt span { display: inline-block; padding: 4px 12px; border: 1px solid var(--tl-line); border-radius: 999px; cursor: pointer; font-size: 13px; }
+.type-opt input:checked + span { color: #fff; border-color: transparent; }
+.type-opt input:focus-visible + span { outline: 2px solid var(--tl-focus); outline-offset: 1px; }
+
+textarea, input[type="text"], input[type="number"], select {
+  width: 100%; font: inherit; color: var(--tl-ink); background: var(--tl-surface);
+  border: 1px solid var(--tl-line); border-radius: 8px; padding: 8px 10px;
+}
+textarea { min-height: 84px; resize: vertical; }
+textarea:focus, input:focus, select:focus { outline: 2px solid var(--tl-focus); outline-offset: 0; border-color: transparent; }
+.row { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.row .grow { flex: 1; }
+.counter { font-size: 12px; color: var(--tl-muted); }
+
+.primary { background: var(--tl-bronze-dark); color: #fff; border: 0; border-radius: 8px; padding: 8px 16px; font: inherit; font-weight: 600; cursor: pointer; }
+.primary:hover { background: var(--tl-bronze); }
+.primary[disabled] { opacity: .5; cursor: default; }
+.secondary { background: var(--tl-surface); color: var(--tl-ink); border: 1px solid var(--tl-line); border-radius: 8px; padding: 7px 14px; font: inherit; cursor: pointer; }
+.secondary:hover { border-color: var(--tl-bronze); }
+.providers { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.muted { color: var(--tl-muted); font-size: 12px; }
+.error { color: #b4533f; font-size: 12px; }
+.ok { color: #3c7a4a; font-size: 12px; }
+.field { margin-bottom: 16px; }
+.field label.title { display: block; font-weight: 600; margin-bottom: 6px; }
+.radio { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
+.radio input { width: auto; }
+hr { border: 0; border-top: 1px solid var(--tl-line); margin: 16px 0; }
+a { color: var(--tl-bronze-dark); }
+@media (prefers-color-scheme: dark) { a { color: var(--tl-bronze); } }
