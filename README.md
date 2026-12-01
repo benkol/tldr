@@ -21,6 +21,8 @@ scripts           icons, dev seed data, end-to-end test, fixtures
 - **Identity:**
   - Anonymous users get a random device secret; the server stores only its hash.
   - Signing in with Google or Facebook stores only `HMAC(provider:sub)` (no email, name or picture) plus a nickname you choose.
+  - Email sign-in sends a 6-digit code and a one-click link through [Resend](https://resend.com). Only `HMAC(email:<address>)` is stored. Codes last 15 minutes, lock after 5 wrong tries, and are limited to 5 per address per hour. Sending stops at `EMAIL_DAILY_CAP` (default 95) per 24 hours, to stay inside Resend's free 100/day.
+  - The server tells clients which sign-in buttons to show (`/api/v1/auth/providers`): a provider appears once its secrets are set, unless it's listed in `HIDDEN_PROVIDERS` in `wrangler.jsonc`.
   - When you sign in, that device's anonymous notes move to your account.
 - **Sorting:** net score (helpful − not helpful), then newest first.
 - **Leaderboards:** net votes on a user's notes, per country of the news site (`packages/shared/src/country.ts`), plus a worldwide board.
@@ -71,7 +73,8 @@ Requires a Cloudflare account with the `benkol.com` zone.
    ```
 2. **Google OAuth:** in Google Cloud Console → Credentials → OAuth client (Web application), set the redirect URI to `https://tldr.benkol.com/api/v1/auth/google/callback`. The only scope needed is `openid`.
 3. **Facebook Login:** in Meta for Developers, create an app with Facebook Login. Set the valid OAuth redirect URI to `https://tldr.benkol.com/api/v1/auth/facebook/callback`. The only permission needed is `public_profile`.
-4. Set the secrets:
+4. **Email sign-in (Resend):** create a free account at resend.com, add the domain `benkol.com` (its DNS records can be added automatically on Cloudflare), and create an API key with "Sending access". The sender address is `EMAIL_FROM` in `wrangler.jsonc`.
+5. Set the secrets:
    ```powershell
    cd api
    npx wrangler secret put SESSION_SECRET        # long random string — never change it, user ids are derived from it
@@ -79,13 +82,14 @@ Requires a Cloudflare account with the `benkol.com` zone.
    npx wrangler secret put GOOGLE_CLIENT_SECRET
    npx wrangler secret put FACEBOOK_APP_ID
    npx wrangler secret put FACEBOOK_APP_SECRET
+   npx wrangler secret put RESEND_API_KEY
    ```
-5. Deploy with `npm run deploy` (builds the site, then deploys the Worker). The custom domain `tldr.benkol.com` is attached by the `routes` entry in `wrangler.jsonc`.
-6. Make yourself an admin after signing in once:
+6. Deploy with `npm run deploy` (builds the site, then deploys the Worker). The custom domain `tldr.benkol.com` is attached by the `routes` entry in `wrangler.jsonc`.
+7. Make yourself an admin after signing in once:
    ```powershell
    npx wrangler d1 execute tldr --remote --command "UPDATE users SET role='admin' WHERE nickname='YOUR_NICK'"
    ```
-7. Build the store packages with `npm run zip -w @tldr/extension`, which creates zips for Chrome, Edge and Firefox in `extension/.output`. Then put the store URLs and the GitHub URL into `web/src/config.ts`.
+8. Build the store packages with `npm run zip -w @tldr/extension`, which creates zips for Chrome, Edge and Firefox in `extension/.output`. Then put the store URLs and the GitHub URL into `web/src/config.ts`.
 
 Cost: all of this fits the Workers free tier at small scale. The $5/month Workers Paid plan raises the limits on D1, KV writes and CPU when traffic grows.
 

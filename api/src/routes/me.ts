@@ -1,8 +1,17 @@
 import { Hono } from 'hono';
 import type { Me, UserComment } from '@tldr/shared';
 import type { AppEnv } from '../env';
-import { getDevice, requireUser } from '../identity';
-import { COMMENT_SELECT, toPublic, type CommentJoinRow } from '../services';
+import { deleteCookie } from 'hono/cookie';
+import { SESSION_COOKIE, getDevice, requireUser } from '../identity';
+import {
+  COMMENT_SELECT,
+  invalidateBucket,
+  leaderboardStatements,
+  markFilterDirty,
+  toPublic,
+  voteCountStatement,
+  type CommentJoinRow,
+} from '../services';
 import { ApiError, chunk, isUuid, readJson } from '../util';
 
 export const meRoutes = new Hono<AppEnv>();
@@ -70,4 +79,70 @@ meRoutes.get('/me/comments', async (c) => {
       article: { url: r.normalized_url, title: r.title, domain: r.domain, country: r.country },
     })),
   });
+});
+
+/**
+ * Delete the signed-in account and everything tied to it: comments (including anonymous ones
+ * moved to the account), votes, reports, leaderboard rows, sessions and linked devices.
+ * Votes the user cast are removed and the affected comments re-counted.
+ * A banned account keeps only its hashed provider id, so deleting can't be used to undo a ban.
+ */
+meRoutes.delete('/me', async (c) => {
+  const user = requireUser(c, { allowBanned: true });
+  const DB = c.env.DB;
+  const uid = user.id;
+
+  const voted = (
+    await DB.prepare(
+      `SELECT v.comment_id AS id, c.user_id AS author FROM votes v JOIN comments c ON c.id = v.comment_id WHERE v.user_id = ?`,
+    )
+      .bind(uid)
+      .all<{ id: string; author: string | null }>()
+  ).results;
+  const reported = (
+    await DB.prepare('SELECT comment_id AS id FROM reports WHERE reporter_key = ?').bind(`u:${uid}`).all<{ id: string }>()
+  ).results;
+  const touched = (
+    await DB.prepare(
+      `SELECT DISTINCT a.url_hash FROM articles a JOIN comments c ON c.article_id = a.id
+        WHERE c.user_id = ?1 OR c.id IN (SELECT comment_id FROM votes WHERE user_id = ?1)`,
+    )
+      .bind(uid)
+      .all<{ url_hash: string }>()
+  ).results;
+
+  const own = `SELECT id FROM comments WHERE user_id = ?1`;
+  const stmts: D1PreparedStatement[] = [
+    DB.prepare('DELETE FROM votes WHERE user_id = ?1').bind(uid),
+    DB.prepare(`DELETE FROM votes WHERE comment_id IN (${own})`).bind(uid),
+    DB.prepare(`DELETE FROM reports WHERE comment_id IN (${own})`).bind(uid),
+    DB.prepare('DELETE FROM reports WHERE reporter_key = ?').bind(`u:${uid}`),
+    DB.prepare('DELETE FROM comments WHERE user_id = ?1').bind(uid),
+    DB.prepare('DELETE FROM leaderboard WHERE user_id = ?1').bind(uid),
+    DB.prepare('DELETE FROM sessions WHERE user_id = ?1').bind(uid),
+    DB.prepare('DELETE FROM email_logins WHERE sub_hash = (SELECT provider_sub_hash FROM users WHERE id = ?1)').bind(uid),
+    DB.prepare('UPDATE anon_devices SET user_id = NULL WHERE user_id = ?1 AND banned = 1').bind(uid),
+    DB.prepare(
+      'DELETE FROM anon_devices WHERE user_id = ?1 AND id NOT IN (SELECT anon_id FROM comments WHERE anon_id IS NOT NULL)',
+    ).bind(uid),
+    DB.prepare('UPDATE anon_devices SET user_id = NULL WHERE user_id = ?1').bind(uid),
+    user.banned
+      ? DB.prepare(`UPDATE users SET nickname = NULL, nickname_lower = NULL, role = 'user' WHERE id = ?1`).bind(uid)
+      : DB.prepare('DELETE FROM users WHERE id = ?1').bind(uid),
+  ];
+  for (const v of voted) if (v.author !== uid) stmts.push(voteCountStatement(c.env, v.id));
+  for (const r of reported) {
+    stmts.push(
+      DB.prepare(`UPDATE comments SET reports = (SELECT COUNT(*) FROM reports WHERE comment_id = ?1 AND resolved = 0) WHERE id = ?1`).bind(r.id),
+    );
+  }
+  const authors = new Set(voted.map((v) => v.author).filter((a): a is string => Boolean(a) && a !== uid));
+  for (const a of authors) stmts.push(...leaderboardStatements(c.env, a));
+  for (const part of chunk(stmts, 90)) await DB.batch(part);
+
+  const origin = new URL(c.req.url).origin;
+  await Promise.all([markFilterDirty(c.env), ...touched.map((t) => invalidateBucket(origin, t.url_hash))]);
+  deleteCookie(c, SESSION_COOKIE, { path: '/' });
+  c.header('Cache-Control', 'no-store');
+  return c.json({ ok: true });
 });

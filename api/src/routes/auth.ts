@@ -5,15 +5,16 @@ import { NICKNAME_RE } from '@tldr/shared';
 import type { AppEnv, UserRow } from '../env';
 import { SESSION_COOKIE, SESSION_TTL_MS, getDevice, requireUser } from '../identity';
 import { invalidateBucket, recomputeLeaderboard } from '../services';
-import { ApiError, b64urlDecode, b64urlEncode, hmacHex, newId, now, randomToken, readJson, safeEqual, sessionSecret, sha256Hex } from '../util';
+import { sendSignInMail, type MailLang } from '../email';
+import { ApiError, b64urlDecode, b64urlEncode, hmacHex, newId, now, randomToken, rateLimit, readJson, safeEqual, sessionSecret, sha256Hex } from '../util';
 
 export const authRoutes = new Hono<AppEnv>();
 
-type Provider = 'google' | 'facebook' | 'dev';
+type Provider = 'google' | 'facebook' | 'email' | 'dev';
 type Client = 'ext' | 'web';
 
 interface OAuthState {
-  p: Provider;
+  p: Exclude<Provider, 'email'>;
   client: Client;
   /** Extension redirect URL (identity.getRedirectURL()). */
   redirect?: string;
@@ -25,14 +26,30 @@ interface OAuthState {
 
 const OAUTH_COOKIE = 'tldr_oauth';
 const STATE_TTL_MS = 10 * 60 * 1000;
-const FB_API = 'https://graph.facebook.com/v21.0';
+const FB_API = 'https://graph.facebook.com/v26.0';
 
-function providerOf(c: Context<AppEnv>): Provider {
-  const p = c.req.param('provider');
-  if (p === 'google' || p === 'facebook') return p;
-  if (p === 'dev' && c.env.DEV_AUTH === '1') return p;
+/** Sign-in providers that are configured and not hidden. Clients only show these. */
+export function enabledProviders(env: AppEnv['Bindings']): Provider[] {
+  const hidden = (env.HIDDEN_PROVIDERS ?? '').split(',').map((s) => s.trim());
+  const out: Provider[] = [];
+  if (env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET) out.push('google');
+  if (env.FACEBOOK_APP_ID && env.FACEBOOK_APP_SECRET) out.push('facebook');
+  if ((env.RESEND_API_KEY && env.EMAIL_FROM) || env.DEV_AUTH === '1') out.push('email');
+  if (env.DEV_AUTH === '1') out.push('dev');
+  return out.filter((p) => !hidden.includes(p));
+}
+
+/** OAuth-style providers (redirect + callback). Email sign-in has its own routes below. */
+function providerOf(c: Context<AppEnv>): Exclude<Provider, 'email'> {
+  const p = c.req.param('provider') as Provider;
+  if (p !== 'email' && enabledProviders(c.env).includes(p)) return p;
   throw new ApiError(404, 'unknown_provider');
 }
+
+authRoutes.get('/auth/providers', (c) => {
+  c.header('Cache-Control', 'public, max-age=300');
+  return c.json({ providers: enabledProviders(c.env).filter((p) => p !== 'dev') });
+});
 
 /** Only browser-extension identity redirect URLs are accepted (Chrome/Edge and Firefox). */
 export function isExtensionRedirect(url: string | undefined): url is string {
@@ -107,7 +124,7 @@ authRoutes.get('/auth/:provider/start', async (c) => {
     scope: 'public_profile',
     state: signed,
   });
-  return c.redirect(`https://www.facebook.com/v21.0/dialog/oauth?${q}`);
+  return c.redirect(`https://www.facebook.com/v26.0/dialog/oauth?${q}`);
 });
 
 async function googleSubject(c: Context<AppEnv>, code: string): Promise<string> {
@@ -167,13 +184,37 @@ authRoutes.get('/auth/:provider/callback', async (c) => {
 
 async function finishLogin(c: Context<AppEnv>, state: OAuthState, subject: string) {
   const subHash = await hmacHex(sessionSecret(c.env), `${state.p}:${subject}`);
+  const token = await createSession(c, state.p, subHash);
+
+  if (state.client === 'ext') {
+    if (!isExtensionRedirect(state.redirect)) throw new ApiError(400, 'invalid_redirect');
+    // Token travels in the fragment, which is never sent to any server.
+    return c.redirect(`${state.redirect}#token=${encodeURIComponent(token)}`);
+  }
+  deleteCookie(c, OAUTH_COOKIE, { path: '/api/v1/auth' });
+  setSessionCookie(c, token);
+  return c.redirect(safeReturnPath(state.ret));
+}
+
+function setSessionCookie(c: Context<AppEnv>, token: string) {
+  setCookie(c, SESSION_COOKIE, token, {
+    httpOnly: true,
+    secure: c.env.API_ORIGIN.startsWith('https:'),
+    sameSite: 'Lax',
+    path: '/',
+    maxAge: SESSION_TTL_MS / 1000,
+  });
+}
+
+/** Find or create the user for a hashed provider subject, and open a session. Returns the raw token. */
+async function createSession(c: Context<AppEnv>, provider: Provider, subHash: string): Promise<string> {
   let user = await c.env.DB.prepare('SELECT id, nickname, role, banned, created_at FROM users WHERE provider_sub_hash = ?')
     .bind(subHash)
     .first<UserRow>();
   if (!user) {
     const id = newId();
     await c.env.DB.prepare('INSERT INTO users (id, provider, provider_sub_hash, created_at) VALUES (?, ?, ?, ?)')
-      .bind(id, state.p, subHash, now())
+      .bind(id, provider, subHash, now())
       .run();
     user = { id, nickname: null, role: 'user', banned: 0, created_at: now() };
   }
@@ -182,22 +223,89 @@ async function finishLogin(c: Context<AppEnv>, state: OAuthState, subject: strin
   await c.env.DB.prepare('INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)')
     .bind(await sha256Hex(token), user.id, now(), now() + SESSION_TTL_MS)
     .run();
-
-  if (state.client === 'ext') {
-    if (!isExtensionRedirect(state.redirect)) throw new ApiError(400, 'invalid_redirect');
-    // Token travels in the fragment, which is never sent to any server.
-    return c.redirect(`${state.redirect}#token=${encodeURIComponent(token)}`);
-  }
-  deleteCookie(c, OAUTH_COOKIE, { path: '/api/v1/auth' });
-  setCookie(c, SESSION_COOKIE, token, {
-    httpOnly: true,
-    secure: c.env.API_ORIGIN.startsWith('https:'),
-    sameSite: 'Lax',
-    path: '/',
-    maxAge: SESSION_TTL_MS / 1000,
-  });
-  return c.redirect(safeReturnPath(state.ret));
+  return token;
 }
+
+// ---------- Email sign-in (code + link) ----------
+
+const EMAIL_RE = /^[^\s@<>()",;:]+@[^\s@<>()",;:]+\.[^\s@<>()",;:]{2,}$/;
+const EMAIL_TTL_MS = 15 * 60 * 1000;
+const EMAIL_MAX_ATTEMPTS = 5;
+const EMAIL_PER_ADDRESS_HOUR = 5;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function sixDigits(): string {
+  const n = crypto.getRandomValues(new Uint32Array(1))[0]! % 1_000_000;
+  return String(n).padStart(6, '0');
+}
+
+/**
+ * Sends a 6-digit code and a one-click link. Only HMAC(email:<address>) is stored;
+ * the address is used once to send the message and then discarded.
+ */
+authRoutes.post('/auth/email/start', async (c) => {
+  if (!enabledProviders(c.env).includes('email')) throw new ApiError(404, 'unknown_provider');
+  const body = await readJson<{ email?: string; lang?: string }>(c);
+  const email = (body.email ?? '').trim().toLowerCase().normalize('NFC');
+  if (email.length > 254 || !EMAIL_RE.test(email)) throw new ApiError(400, 'email_invalid');
+  const lang: MailLang = body.lang === 'en' ? 'en' : 'he';
+  await rateLimit(c, `ip:${c.req.header('CF-Connecting-IP') ?? 'local'}`);
+
+  const subHash = await hmacHex(sessionSecret(c.env), `email:${email}`);
+  const t = now();
+  const counts = await c.env.DB.prepare(
+    `SELECT (SELECT COUNT(*) FROM email_logins WHERE sub_hash = ?1 AND created_at > ?2) AS mine,
+            (SELECT COUNT(*) FROM email_logins WHERE created_at > ?3) AS today`,
+  )
+    .bind(subHash, t - 60 * 60 * 1000, t - DAY_MS)
+    .first<{ mine: number; today: number }>();
+  if ((counts?.mine ?? 0) >= EMAIL_PER_ADDRESS_HOUR) throw new ApiError(429, 'rate_limited');
+  if ((counts?.today ?? 0) >= Number(c.env.EMAIL_DAILY_CAP ?? 95)) throw new ApiError(503, 'email_quota');
+
+  const id = randomToken(16);
+  const code = sixDigits();
+  await c.env.DB.prepare(
+    'INSERT INTO email_logins (id, sub_hash, code_hash, created_at, expires_at) VALUES (?, ?, ?, ?, ?)',
+  )
+    .bind(id, subHash, await hmacHex(sessionSecret(c.env), `code:${id}:${code}`), t, t + EMAIL_TTL_MS)
+    .run();
+
+  // The code rides in the fragment, so it never reaches server logs.
+  const link = `${c.env.API_ORIGIN}${lang === 'en' ? '/en' : ''}/account/#login=${id}.${code}`;
+  try {
+    await sendSignInMail(c.env, { to: email, code, link, lang });
+  } catch (e) {
+    await c.env.DB.prepare('DELETE FROM email_logins WHERE id = ?').bind(id).run();
+    throw e;
+  }
+  c.header('Cache-Control', 'no-store');
+  return c.json({ id });
+});
+
+authRoutes.post('/auth/email/verify', async (c) => {
+  const body = await readJson<{ id?: string; code?: string; client?: string }>(c);
+  const id = String(body.id ?? '');
+  const code = String(body.code ?? '').replace(/\D/g, '');
+  const client: Client = body.client === 'ext' ? 'ext' : 'web';
+  const row = await c.env.DB.prepare('SELECT sub_hash, code_hash, attempts, expires_at FROM email_logins WHERE id = ?')
+    .bind(id)
+    .first<{ sub_hash: string; code_hash: string; attempts: number; expires_at: number }>();
+  if (!row || row.expires_at < now() || row.attempts >= EMAIL_MAX_ATTEMPTS) throw new ApiError(400, 'code_expired');
+  const expected = await hmacHex(sessionSecret(c.env), `code:${id}:${code}`);
+  if (code.length !== 6 || !safeEqual(expected, row.code_hash)) {
+    await c.env.DB.prepare('UPDATE email_logins SET attempts = attempts + 1 WHERE id = ?').bind(id).run();
+    throw new ApiError(400, 'code_invalid');
+  }
+  // Single use: whoever expires the row wins. Rows stay for 24 hours so the daily cap counts them.
+  const used = await c.env.DB.prepare('UPDATE email_logins SET expires_at = 0 WHERE id = ? AND expires_at > ?').bind(id, now()).run();
+  if (!used.meta.changes) throw new ApiError(400, 'code_expired');
+
+  const token = await createSession(c, 'email', row.sub_hash);
+  c.header('Cache-Control', 'no-store');
+  if (client === 'ext') return c.json({ token });
+  setSessionCookie(c, token);
+  return c.json({ ok: true });
+});
 
 authRoutes.post('/auth/nickname', async (c) => {
   const user = requireUser(c);

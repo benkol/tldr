@@ -12,9 +12,15 @@ export interface Settings {
 
 export const DEFAULT_SETTINGS: Settings = { lang: null, mode: 'badge', minScore: -5, disabledSites: [] };
 
+export type Provider = 'google' | 'facebook' | 'email' | 'dev';
+
 export interface AuthState {
   me: Me | null;
   signedIn: boolean;
+  /** Sign-in providers the server currently offers. */
+  providers?: Provider[];
+  /** An emailed code is waiting to be typed in (kept while the popup is closed). */
+  pendingEmail?: string | null;
 }
 
 /** Messages from content script / popup / options → background. */
@@ -30,9 +36,12 @@ export type Msg =
   | { type: 'report'; id: string; reason: ReportReason }
   | { type: 'state'; ids: string[] }
   | { type: 'auth' }
-  | { type: 'signIn'; provider: 'google' | 'facebook' | 'dev'; devUser?: string }
+  | { type: 'signIn'; provider: Provider; devUser?: string }
   | { type: 'signOut' }
   | { type: 'nickname'; nickname: string }
+  | { type: 'emailStart'; email: string; lang: 'he' | 'en' }
+  | { type: 'emailVerify'; code: string }
+  | { type: 'emailCancel' }
   | { type: 'openOptions' };
 
 export interface LookupHit {
@@ -63,6 +72,9 @@ export interface Responses {
   signIn: AuthState;
   signOut: AuthState;
   nickname: AuthState;
+  emailStart: AuthState;
+  emailVerify: AuthState;
+  emailCancel: AuthState;
   openOptions: null;
 }
 

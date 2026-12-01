@@ -47,6 +47,7 @@ export default {
       Promise.all([
         rebuildFilterIfDirty(env),
         env.DB.prepare('DELETE FROM sessions WHERE expires_at < ?').bind(Date.now()).run(),
+        env.DB.prepare('DELETE FROM email_logins WHERE created_at < ?').bind(Date.now() - 24 * 60 * 60 * 1000).run(),
       ]),
     );
   },

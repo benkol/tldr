@@ -11,7 +11,7 @@ import {
   type Me,
 } from '@tldr/shared';
 import { API_BASE } from '../lib/client';
-import type { AuthState, LookupHit, Msg, Responses, Result } from '../lib/messages';
+import type { AuthState, LookupHit, Msg, Provider, Responses, Result } from '../lib/messages';
 
 const API = `${API_BASE}/api/v1`;
 const FILTER_REFRESH_MIN = 15;
@@ -171,16 +171,63 @@ async function hashOf(url: string): Promise<string | null> {
 
 // ---------- auth ----------
 
+const PROVIDERS_TTL_MS = 60 * 60_000;
+
+/** Which sign-in buttons to show; cached for an hour so the popup opens instantly. */
+async function providers(): Promise<Provider[]> {
+  const { providersStore } = (await browser.storage.local.get('providersStore')) as {
+    providersStore?: { list: Provider[]; at: number };
+  };
+  if (providersStore && Date.now() - providersStore.at < PROVIDERS_TTL_MS) return providersStore.list;
+  try {
+    const res = await fetch(`${API}/auth/providers`, { credentials: 'omit' });
+    if (!res.ok) throw new Error(String(res.status));
+    const { providers: list } = (await res.json()) as { providers: Provider[] };
+    await browser.storage.local.set({ providersStore: { list, at: Date.now() } });
+    return list;
+  } catch {
+    return providersStore?.list ?? ['google'];
+  }
+}
+
+const EMAIL_PENDING_MS = 15 * 60_000;
+type PendingEmail = { id: string; email: string; at: number };
+
+async function pendingEmail(): Promise<PendingEmail | null> {
+  const { pendingEmail: p } = (await browser.storage.session.get('pendingEmail')) as { pendingEmail?: PendingEmail };
+  return p && Date.now() - p.at < EMAIL_PENDING_MS ? p : null;
+}
+
+async function signedOut(): Promise<AuthState> {
+  return { me: null, signedIn: false, providers: await providers(), pendingEmail: (await pendingEmail())?.email ?? null };
+}
+
+async function emailStart(email: string, lang: 'he' | 'en'): Promise<AuthState> {
+  const { id } = await api<{ id: string }>('/auth/email/start', { body: { email, lang } });
+  await browser.storage.session.set({ pendingEmail: { id, email: email.trim(), at: Date.now() } });
+  return signedOut();
+}
+
+async function emailVerify(code: string): Promise<AuthState> {
+  const p = await pendingEmail();
+  if (!p) throw new HttpError(400, 'code_expired');
+  const { token: t } = await api<{ token: string }>('/auth/email/verify', { body: { id: p.id, code, client: 'ext' } });
+  await browser.storage.session.remove('pendingEmail');
+  await browser.storage.local.set({ token: t });
+  await api('/auth/claim-anon', { body: {} }).catch(() => undefined);
+  return authState(true);
+}
+
 async function authState(refresh = false): Promise<AuthState> {
   const t = await token();
-  if (!t) return { me: null, signedIn: false };
+  if (!t) return signedOut();
   const { me } = (await browser.storage.local.get('me')) as { me?: Me };
   if (me && !refresh) return { me, signedIn: true };
   try {
     const res = await api<{ user: Me | null }>('/me');
     if (!res.user) {
       await browser.storage.local.remove(['token', 'me']);
-      return { me: null, signedIn: false };
+      return signedOut();
     }
     await browser.storage.local.set({ me: res.user });
     return { me: res.user, signedIn: true };
@@ -189,7 +236,7 @@ async function authState(refresh = false): Promise<AuthState> {
   }
 }
 
-async function signIn(provider: 'google' | 'facebook' | 'dev', devUser?: string): Promise<AuthState> {
+async function signIn(provider: Provider, devUser?: string): Promise<AuthState> {
   const redirect = browser.identity.getRedirectURL();
   const q = new URLSearchParams({ client: 'ext', redirect });
   if (provider === 'dev') q.set('user', devUser || 'dev-user');
@@ -209,7 +256,7 @@ async function signIn(provider: 'google' | 'facebook' | 'dev', devUser?: string)
 async function signOut(): Promise<AuthState> {
   await api('/auth/logout', { body: {} }).catch(() => undefined);
   await browser.storage.local.remove(['token', 'me']);
-  return { me: null, signedIn: false };
+  return signedOut();
 }
 
 // ---------- comment types ----------
@@ -300,6 +347,13 @@ async function handle(msg: Msg, tabId?: number): Promise<unknown> {
     case 'nickname':
       await api('/auth/nickname', { body: { nickname: msg.nickname } });
       return authState(true);
+    case 'emailStart':
+      return emailStart(msg.email, msg.lang);
+    case 'emailVerify':
+      return emailVerify(msg.code);
+    case 'emailCancel':
+      await browser.storage.session.remove('pendingEmail');
+      return signedOut();
     case 'openOptions':
       await browser.runtime.openOptionsPage();
       return null;

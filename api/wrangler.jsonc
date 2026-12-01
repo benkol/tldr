@@ -16,7 +16,12 @@
   "triggers": { "crons": ["*/5 * * * *"] },
   "vars": {
     "API_ORIGIN": "https://tldr.benkol.com",
-    "DEV_AUTH": "0"
+    "DEV_AUTH": "0",
+    // Hide a sign-in provider until it is ready, e.g. while Meta verification is pending.
+    "HIDDEN_PROVIDERS": "facebook",
+    // Sender for email sign-in codes; the domain must be verified in Resend.
+    "EMAIL_FROM": "אמ;לק TL;DR <login@benkol.com>",
+    "EMAIL_DAILY_CAP": "95"
   },
   // Create with: npx wrangler d1 create tldr  /  npx wrangler kv namespace create tldr
   "d1_databases": [{ "binding": "DB", "database_name": "tldr", "database_id": "9cae12ec-bc2a-4d5a-9cd4-446d6eec4aa0", "migrations_dir": "migrations" }],
@@ -30,7 +35,8 @@
       "routes": [],
       "vars": {
         "API_ORIGIN": "http://localhost:8787",
-        "DEV_AUTH": "1"
+        "DEV_AUTH": "1",
+        "HIDDEN_PROVIDERS": ""
       },
       "d1_databases": [{ "binding": "DB", "database_name": "tldr", "database_id": "local-dev", "migrations_dir": "migrations" }],
       "kv_namespaces": [{ "binding": "KV", "id": "local-dev" }],

@@ -14,6 +14,14 @@ export interface Env {
   GOOGLE_CLIENT_SECRET?: string;
   FACEBOOK_APP_ID?: string;
   FACEBOOK_APP_SECRET?: string;
+  /** Comma-separated providers to hide even when configured, e.g. "facebook". */
+  HIDDEN_PROVIDERS?: string;
+  /** Resend API key for email sign-in links (secret). */
+  RESEND_API_KEY?: string;
+  /** Sender, e.g. "אמ;לק TL;DR <login@benkol.com>". */
+  EMAIL_FROM?: string;
+  /** Stop sending sign-in emails after this many in 24 hours (Resend free plan: 100/day). */
+  EMAIL_DAILY_CAP?: string;
 }
 
 export interface UserRow {

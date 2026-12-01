@@ -66,6 +66,8 @@ textarea:focus, input:focus, select:focus { outline: 2px solid var(--tl-focus); 
 .secondary { background: var(--tl-surface); color: var(--tl-ink); border: 1px solid var(--tl-line); border-radius: 8px; padding: 7px 14px; font: inherit; cursor: pointer; }
 .secondary:hover { border-color: var(--tl-bronze); }
 .providers { display: flex; gap: 8px; flex-wrap: wrap; }
+.link { background: none; border: 0; padding: 4px; font: inherit; font-size: 12px; color: var(--tl-bronze-dark); text-decoration: underline; cursor: pointer; }
+.email-signin { margin-top: 4px; }
 
 .muted { color: var(--tl-muted); font-size: 12px; }
 .error { color: #b4533f; font-size: 12px; }

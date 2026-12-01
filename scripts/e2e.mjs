@@ -112,6 +112,22 @@ try {
   check((await page.locator('.pop .tl-btn').first().getAttribute('aria-pressed')) === 'true', 'vote button shows pressed');
   await page.keyboard.press('Escape');
 
+  // --- email sign-in in the extension (dev server keeps the last email in local KV) ---
+  await send({ type: 'signOut' });
+  const address = `e2e-${Date.now()}@example.test`;
+  const started = await send({ type: 'emailStart', email: address, lang: 'en' });
+  check(started.ok && started.data.pendingEmail === address, `email code requested${started.ok ? '' : ` (${started.error})`}`);
+  await ext.reload();
+  await ext.waitForTimeout(500);
+  check((await ext.locator('input[autocomplete="one-time-code"]').count()) === 1, 'code box survives the page closing');
+  await ext.screenshot({ path: path.join(os.tmpdir(), 'tldr-e2e-email.png') });
+  const raw = execSync(`npx wrangler kv key get "dev-mail:${address}" --binding KV --local --env dev`, { cwd: path.join(root, 'api'), encoding: 'utf8' });
+  const { code } = JSON.parse(raw.slice(raw.indexOf('{')));
+  const bad = await send({ type: 'emailVerify', code: code === '000000' ? '111111' : '000000' });
+  check(!bad.ok && bad.error === 'code_invalid', `wrong code rejected (${bad.error})`);
+  const verified = await send({ type: 'emailVerify', code });
+  check(verified.ok && verified.data.signedIn, `email code signs the extension in${verified.ok ? '' : ` (${verified.error})`}`);
+
   // --- settings: English + inline strip ---
   await ext.evaluate(async () => {
     const { settings } = await chrome.storage.local.get('settings');

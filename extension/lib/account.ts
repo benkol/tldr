@@ -22,12 +22,18 @@ export function renderAccount(lang: Lang, auth: AuthState, onChange: (a: AuthSta
   };
 
   if (!auth.signedIn) {
+    const offered = auth.providers ?? ['google'];
+    const button = (provider: 'google' | 'facebook', label: string) =>
+      offered.includes(provider)
+        ? el('button', { class: 'secondary', type: 'button', onclick: () => run(send({ type: 'signIn', provider })) }, label)
+        : null;
     const providers = el(
       'div',
       { class: 'providers' },
-      el('button', { class: 'secondary', type: 'button', onclick: () => run(send({ type: 'signIn', provider: 'google' })) }, t(lang, 'signInGoogle')),
-      el('button', { class: 'secondary', type: 'button', onclick: () => run(send({ type: 'signIn', provider: 'facebook' })) }, t(lang, 'signInFacebook')),
+      button('google', t(lang, 'signInGoogle')),
+      button('facebook', t(lang, 'signInFacebook')),
     );
+    const emailBox = offered.includes('email') ? emailSignIn(lang, auth, run) : null;
     if (IS_DEV) {
       const name = el('input', { type: 'text', placeholder: 'dev user', value: 'tester', style: { width: '110px' } });
       providers.append(
@@ -35,7 +41,7 @@ export function renderAccount(lang: Lang, auth: AuthState, onChange: (a: AuthSta
         el('button', { class: 'secondary', type: 'button', onclick: () => run(send({ type: 'signIn', provider: 'dev', devUser: name.value })) }, t(lang, 'signInDev')),
       );
     }
-    box.append(providers, status);
+    box.append(providers, emailBox ?? '', status);
     return box;
   }
 
@@ -72,4 +78,56 @@ export function renderAccount(lang: Lang, auth: AuthState, onChange: (a: AuthSta
     status,
   );
   return box;
+}
+
+const EMAIL_ERRORS = (lang: Lang): Record<string, string> => ({
+  email_invalid: t(lang, 'emailInvalid'),
+  code_invalid: t(lang, 'codeInvalid'),
+  code_expired: t(lang, 'codeExpired'),
+  email_quota: t(lang, 'emailQuota'),
+  rate_limited: t(lang, 'rateLimited'),
+});
+
+type Runner = (p: Promise<{ ok: boolean; data?: AuthState; error?: string }>, errMap?: Record<string, string>) => Promise<void>;
+
+/** Email sign-in: address → emailed 6-digit code. The pending step survives the popup closing. */
+function emailSignIn(lang: Lang, auth: AuthState, run: Runner): HTMLElement {
+  if (auth.pendingEmail) {
+    const code = el('input', {
+      type: 'text', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 6, dir: 'ltr',
+      placeholder: '123456', 'aria-label': t(lang, 'codeLabel'), style: { width: '110px', letterSpacing: '3px' },
+    });
+    const form = el(
+      'form',
+      { class: 'row' },
+      code,
+      el('button', { class: 'primary', type: 'submit' }, t(lang, 'verifyCode')),
+      el('button', { class: 'link', type: 'button', onclick: () => run(send({ type: 'emailCancel' })) }, t(lang, 'otherEmail')),
+    );
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      void run(send({ type: 'emailVerify', code: code.value.trim() }), EMAIL_ERRORS(lang));
+    });
+    queueMicrotask(() => code.focus());
+    return el(
+      'div',
+      { class: 'email-signin' },
+      el('p', { class: 'muted', style: { margin: '8px 0 4px' } }, t(lang, 'codeSentExt', { email: auth.pendingEmail })),
+      form,
+    );
+  }
+  const email = el('input', {
+    type: 'email', autocomplete: 'email', dir: 'ltr', placeholder: t(lang, 'emailLabel'), 'aria-label': t(lang, 'emailLabel'),
+  });
+  const form = el(
+    'form',
+    { class: 'row' },
+    el('div', { class: 'grow' }, email),
+    el('button', { class: 'secondary', type: 'submit' }, t(lang, 'sendCode')),
+  );
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    void run(send({ type: 'emailStart', email: email.value, lang }), EMAIL_ERRORS(lang));
+  });
+  return el('div', { class: 'email-signin' }, el('p', { class: 'muted', style: { margin: '8px 0 4px' } }, t(lang, 'signInEmail')), form);
 }

@@ -196,6 +196,94 @@ describe('comments', () => {
     expect(mine.data.comments).toHaveLength(1);
   });
 
+  it('deletes an account with its comments, votes and reports', async () => {
+    const url = 'https://www.haaretz.co.il/news/1.999';
+    const other = 'https://www.ynet.co.il/news/article/zzz999';
+    const hash = await articleHash(url);
+    const d = device();
+    await json('/comments', { device: d, body: { url: other, type: 'misleading', body: 'Anon, later claimed' } });
+    const gone = await signIn('leaver', d);
+    const stays = await signIn('stayer');
+    const mine = await json('/comments', { token: gone, body: { url, type: 'clickbait', body: 'To be deleted' } });
+    const theirs = await json('/comments', { token: stays, body: { url, type: 'clickbait', body: 'Stays here' } });
+    await json(`/comments/${mine.data.comment.id}/vote`, { method: 'PUT', token: stays, body: { value: 1 } });
+    await json(`/comments/${theirs.data.comment.id}/vote`, { method: 'PUT', token: gone, body: { value: 1 } });
+    await json(`/comments/${theirs.data.comment.id}/report`, { token: gone, body: { reason: 'spam' } });
+
+    expect((await json('/me', { method: 'DELETE', device: d })).status).toBe(401);
+    expect((await json('/me', { method: 'DELETE', token: gone })).data).toEqual({ ok: true });
+
+    expect((await json('/me', { token: gone })).data.user).toBeNull();
+    expect((await json('/users/leaver')).status).toBe(404);
+    const list = (await json<ArticlePayload>(`/article/${hash}`)).data.comments;
+    expect(list.map((x) => [x.body, x.score])).toEqual([['Stays here', 0]]);
+    const otherList = (await json<ArticlePayload>(`/article/${await articleHash(other)}`)).data.comments;
+    expect(otherList).toEqual([]);
+    const left = await E.DB.prepare(
+      `SELECT (SELECT COUNT(*) FROM votes WHERE comment_id = ?1) AS votes, (SELECT reports FROM comments WHERE id = ?1) AS reports`,
+    )
+      .bind(theirs.data.comment.id)
+      .first<{ votes: number; reports: number }>();
+    expect(left).toEqual({ votes: 0, reports: 0 });
+    const board = await json('/leaderboard?country=ALL');
+    expect(board.data.rows.find((r: any) => r.nickname === 'stayer')?.score ?? 0).toBe(0);
+    // Signing in again starts a fresh, empty account
+    const again = await signIn('leaver', undefined, null);
+    expect((await json('/me/comments', { token: again })).data.comments).toEqual([]);
+  });
+
+  it('offers only configured sign-in providers', async () => {
+    expect((await json('/auth/providers')).data).toEqual({ providers: ['email'] });
+    expect((await call('/auth/facebook/start?client=web')).status).toBe(404);
+    expect((await call('/auth/google/start?client=web')).status).toBe(404);
+  });
+
+  it('signs in with an emailed code or link, storing only a hash of the address', async () => {
+    const mail = async (to: string) => JSON.parse((await E.KV.get(`dev-mail:${to}`))!) as { code: string; link: string; lang: string };
+    expect((await json('/auth/email/start', { body: { email: 'not-an-email' } })).status).toBe(400);
+
+    const start = await json('/auth/email/start', { body: { email: ' Reader@Example.com ', lang: 'en' } });
+    expect(start.status).toBe(200);
+    const { code, link, lang } = await mail('reader@example.com');
+    expect(code).toMatch(/^\d{6}$/);
+    expect(lang).toBe('en');
+    expect(link).toBe(`${ORIGIN}/en/account/#login=${start.data.id}.${code}`);
+
+    const wrong = code === '000000' ? '111111' : '000000';
+    expect((await json('/auth/email/verify', { body: { id: start.data.id, code: wrong, client: 'ext' } })).data.error).toBe('code_invalid');
+    const ok = await json('/auth/email/verify', { body: { id: start.data.id, code, client: 'ext' } });
+    expect(ok.status).toBe(200);
+    expect((await json('/me', { token: ok.data.token })).data.user).toMatchObject({ nickname: null });
+    // Single use
+    expect((await json('/auth/email/verify', { body: { id: start.data.id, code, client: 'ext' } })).data.error).toBe('code_expired');
+
+    // Same address (any case) → same account; the web client gets a cookie
+    await json('/auth/nickname', { token: ok.data.token, body: { nickname: 'reader' } });
+    const again = await json('/auth/email/start', { body: { email: 'reader@example.com' } });
+    const res = await call('/auth/email/verify', { body: { id: again.data.id, code: (await mail('reader@example.com')).code } });
+    const cookie = res.headers.get('Set-Cookie') ?? '';
+    expect(cookie).toContain('HttpOnly');
+    expect((await json('/me', { cookie: cookie.split(';')[0] })).data.user.nickname).toBe('reader');
+
+    // Nothing stores the address itself
+    const dump = JSON.stringify([
+      await E.DB.prepare('SELECT * FROM users').all(),
+      await E.DB.prepare('SELECT * FROM email_logins').all(),
+    ]);
+    expect(dump).not.toContain('reader@example.com');
+    expect(dump).not.toContain('example.com');
+  });
+
+  it('locks a code after 5 wrong attempts and limits codes per address', async () => {
+    const start = await json('/auth/email/start', { body: { email: 'brute@example.com' } });
+    const { code } = JSON.parse((await E.KV.get('dev-mail:brute@example.com'))!);
+    const wrong = code === '000000' ? '111111' : '000000';
+    for (let i = 0; i < 5; i++) await json('/auth/email/verify', { body: { id: start.data.id, code: wrong } });
+    expect((await json('/auth/email/verify', { body: { id: start.data.id, code } })).data.error).toBe('code_expired');
+    for (let i = 0; i < 4; i++) expect((await json('/auth/email/start', { body: { email: 'brute@example.com' } })).status).toBe(200);
+    expect((await json('/auth/email/start', { body: { email: 'brute@example.com' } })).status).toBe(429);
+  });
+
   it('nicknames are unique (case-insensitive) and validated', async () => {
     await signIn('erez', undefined, 'Erez');
     const t = await signIn('other', undefined, null);

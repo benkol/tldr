@@ -22,11 +22,19 @@ const { lang } = Astro.props;
         <ul>
           <li><strong>תגובות שאתם כותבים</strong> — יחד עם כתובת הכתבה וכותרתה. הן ציבוריות.</li>
           <li><strong>חשבון</strong> — אם מתחברים עם Google או Facebook, נשמר רק מזהה מגובב (לא אימייל, לא שם, לא תמונה) והכינוי שבחרתם.</li>
+          <li><strong>התחברות עם אימייל</strong> — הכתובת משמשת רק כדי לשלוח לכם קוד כניסה, דרך שירות המיילים Resend. אצלנו נשמר רק גיבוב של הכתובת, כך שאי אפשר לשחזר ממנו את הכתובת או לשלוח אליה מיילים נוספים.</li>
           <li><strong>בלי חשבון</strong> — התוסף יוצר מזהה אקראי במכשיר; בשרת נשמר רק הגיבוב שלו, כדי שתוכלו לערוך את התגובות שלכם ולהעביר אותן לחשבון כשתתחברו.</li>
           <li><strong>הצבעות ודיווחים</strong> — כדי למנוע הצבעות כפולות.</li>
         </ul>
-        <h2>מחיקה</h2>
-        <p>אפשר לערוך ולמחוק כל תגובה בעמוד "החשבון שלי" או מתוך התוסף. מחיקת תגובה מוחקת את הטקסט שלה.</p>
+        <h2 id="delete-data">מחיקת המידע שלכם</h2>
+        <p>אפשר לערוך ולמחוק כל תגובה בעמוד <a href="/account/">החשבון שלי</a> או מתוך התוסף. מחיקת תגובה מוחקת את הטקסט שלה.</p>
+        <p>כדי למחוק את כל המידע שלכם, כולל חשבון שנפתח עם Google, Facebook או אימייל:</p>
+        <ol>
+          <li>היכנסו ל<a href="/account/">החשבון שלי</a> והתחברו באותה דרך שבה נרשמתם.</li>
+          <li>לחצו על <strong>מחיקת החשבון</strong> ואשרו.</li>
+        </ol>
+        <p>המחיקה מיידית וסופית: החשבון, הכינוי, כל התגובות (כולל אלו שנכתבו לפני ההתחברות), ההצבעות והדיווחים שלכם נמחקים. אם החשבון נחסם על ידי מנהל, נשאר רק המזהה המגובב כדי שהחסימה תישאר בתוקף.</p>
+        <p>תגובות אנונימיות מתוך התוסף, בלי חשבון, אפשר למחוק אחת־אחת מהתוסף. הסרת התוסף מוחקת את המזהה האקראי מהמכשיר.</p>
       </>
     ) : (
       <>
@@ -42,11 +50,19 @@ const { lang } = Astro.props;
         <ul>
           <li><strong>Notes you write</strong> — with the article address and its title. They are public.</li>
           <li><strong>Account</strong> — if you sign in with Google or Facebook, only a hashed identifier is stored (no email, name or picture), plus the nickname you choose.</li>
+          <li><strong>Email sign-in</strong> — your address is used only to send you a sign-in code, through the email service Resend. We store only a hash of the address, so it can't be recovered from our data or used to email you again.</li>
           <li><strong>Without an account</strong> — the extension creates a random identifier on your device; the server stores only its hash, so you can edit your notes and move them to an account when you sign in.</li>
           <li><strong>Votes and reports</strong> — to prevent duplicates.</li>
         </ul>
-        <h2>Deletion</h2>
-        <p>You can edit and delete any of your notes on the "My account" page or from the extension. Deleting a note deletes its text.</p>
+        <h2 id="delete-data">Deleting your data</h2>
+        <p>You can edit and delete any of your notes on the <a href="/en/account/">My account</a> page or from the extension. Deleting a note deletes its text.</p>
+        <p>To delete all your data, including an account created with Google, Facebook or email:</p>
+        <ol>
+          <li>Go to <a href="/en/account/">My account</a> and sign in the same way you signed up.</li>
+          <li>Click <strong>Delete account</strong> and confirm.</li>
+        </ol>
+        <p>Deletion is immediate and permanent: your account, nickname, all your notes (including those written before you signed in), votes and reports are removed. If a moderator banned the account, only its hashed identifier is kept so the ban stays in effect.</p>
+        <p>Anonymous notes written in the extension without an account can be deleted one by one from the extension. Removing the extension deletes its random identifier from your device.</p>
       </>
     )}
   </div>
