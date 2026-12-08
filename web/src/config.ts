@@ -3,6 +3,6 @@ export const LINKS = {
   chrome: '#install-chrome', // TODO: Chrome Web Store URL
   edge: '#install-edge', // TODO: Edge Add-ons URL
   firefox: '#install-firefox', // TODO: Firefox Add-ons URL
-  github: '#github', // TODO: https://github.com/<org>/tldr
+  github: 'https://github.com/benkol/tldr',
   facebook: 'https://www.facebook.com/', // TODO: the אמ;לק Facebook page URL
 };
