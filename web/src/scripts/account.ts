@@ -1,5 +1,5 @@
 import { MAX_BODY, NICKNAME_RE, t, typeLabel, type CommentType, type Me, type UserComment } from '@tldr/shared';
-import { el } from '@tldr/shared/dom';
+import { el, icon } from '@tldr/shared/dom';
 import { ApiFail, api, articleLink, commentMeta, commentTypes, href, lang, message } from './common';
 
 const out = document.getElementById('account')!;
@@ -47,7 +47,7 @@ function emailSignIn(): HTMLElement {
       'form',
       null,
       el('h2', { style: { marginTop: '0' } }, t(L, 'signInEmail')),
-      el('div', { class: 'row' }, el('div', { class: 'grow' }, email), el('button', { class: 'btn btn-primary', type: 'submit' }, t(L, 'sendCode'))),
+      el('div', { class: 'joined' }, icon('mail'), email, el('button', { class: 'btn btn-primary', type: 'submit' }, t(L, 'sendCode'))),
       status,
     );
     form.addEventListener('submit', async (e) => {
@@ -65,7 +65,7 @@ function emailSignIn(): HTMLElement {
   const askCode = (id: string, address: string) => {
     const code = el('input', {
       type: 'text', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 6, dir: 'ltr',
-      'aria-label': t(L, 'codeLabel'), placeholder: '123456', style: { maxWidth: '140px', letterSpacing: '3px' },
+      'aria-label': t(L, 'codeLabel'), placeholder: '••••••', class: 'code-input',
     });
     const form = el(
       'form',
@@ -75,8 +75,7 @@ function emailSignIn(): HTMLElement {
       el(
         'div',
         { class: 'row' },
-        code,
-        el('button', { class: 'btn btn-primary', type: 'submit' }, t(L, 'verifyCode')),
+        el('div', { class: 'joined grow' }, icon('key'), code, el('button', { class: 'btn btn-primary', type: 'submit' }, t(L, 'verifyCode'))),
         el('button', { class: 'btn btn-secondary btn-small', type: 'button', onclick: askEmail }, t(L, 'otherEmail')),
       ),
       status,

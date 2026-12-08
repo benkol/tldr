@@ -20,6 +20,10 @@
     <a href="https://www.ynet.co.il/news/article/seed001"><img alt="" width="10" height="10"></a>
   </article>
   <article id="a6"><a href="http://ynet.co.il.localhost:8790/article.html?utm_campaign=x"><h2>הטריק שיחסוך לכם אלפי שקלים בחודש</h2></a></article>
+  <!-- A card that clips its overflow, with the headline filling it: the marker must still show in full. -->
+  <article id="a7"><div class="clip" style="overflow:hidden;width:fit-content;white-space:nowrap"><a href="https://www.ynet.co.il/news/article/seed001?ref=clip"><h2>לא תאמינו מה הוא עשה ברגע שירד מהמטוס</h2></a></div></article>
+  <!-- A carousel slide scrolled out of view: its marker must stay hidden. -->
+  <article id="a8"><div style="overflow:hidden;width:300px;position:relative;height:30px"><div style="position:absolute;inset-inline-start:400px;white-space:nowrap"><a href="https://www.ynet.co.il/news/article/seed001?ref=slide"><h2>לא תאמינו מה הוא עשה ברגע שירד מהמטוס</h2></a></div></div></article>
   <div id="later"></div>
   <script>
     // Simulates an infinite feed adding content after load.

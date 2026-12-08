@@ -1,5 +1,5 @@
 import { NICKNAME_RE, t, type Lang } from '@tldr/shared';
-import { el } from '@tldr/shared/dom';
+import { el, icon } from '@tldr/shared/dom';
 import { IS_DEV, send, siteUrl } from './client';
 import type { AuthState } from './messages';
 
@@ -95,13 +95,12 @@ function emailSignIn(lang: Lang, auth: AuthState, run: Runner): HTMLElement {
   if (auth.pendingEmail) {
     const code = el('input', {
       type: 'text', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 6, dir: 'ltr',
-      placeholder: '123456', 'aria-label': t(lang, 'codeLabel'), style: { width: '110px', letterSpacing: '3px' },
+      placeholder: '••••••', 'aria-label': t(lang, 'codeLabel'), class: 'code-input',
     });
     const form = el(
       'form',
-      { class: 'row' },
-      code,
-      el('button', { class: 'primary', type: 'submit' }, t(lang, 'verifyCode')),
+      null,
+      el('div', { class: 'joined' }, icon('key'), code, el('button', { class: 'primary', type: 'submit' }, t(lang, 'verifyCode'))),
       el('button', { class: 'link', type: 'button', onclick: () => run(send({ type: 'emailCancel' })) }, t(lang, 'otherEmail')),
     );
     form.addEventListener('submit', (e) => {
@@ -121,9 +120,8 @@ function emailSignIn(lang: Lang, auth: AuthState, run: Runner): HTMLElement {
   });
   const form = el(
     'form',
-    { class: 'row' },
-    el('div', { class: 'grow' }, email),
-    el('button', { class: 'secondary', type: 'submit' }, t(lang, 'sendCode')),
+    null,
+    el('div', { class: 'joined' }, icon('mail'), email, el('button', { class: 'primary', type: 'submit' }, t(lang, 'sendCode'))),
   );
   form.addEventListener('submit', (e) => {
     e.preventDefault();

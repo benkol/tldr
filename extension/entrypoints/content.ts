@@ -16,6 +16,7 @@ import { el } from '@tldr/shared/dom';
 import { IS_DEV, getSettings, isDisabled, langOf, send } from '../lib/client';
 import type { PageInfo, Settings } from '../lib/messages';
 import { COMMENT_CSS, TOKENS, TOKENS_DARK, logoSvg } from '../lib/styles';
+import { MarkerLayer } from '../lib/markers';
 import { renderList } from '../lib/ui';
 
 const MIN_TEXT = 15;
@@ -27,9 +28,9 @@ const SHADOW_CSS = `
 :host { all: initial; ${TOKENS} }
 @media (prefers-color-scheme: dark) { :host { ${TOKENS_DARK} } }
 * { box-sizing: border-box; }
-.badge { display: inline-flex; align-items: center; gap: 3px; margin-inline-start: 6px; padding: 1px 6px 1px 3px;
+.badge { display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px 1px 3px;
   border-radius: 999px; background: var(--tl-surface); border: 1px solid var(--tl-line); color: var(--tl-ink);
-  font: 600 11px/1.4 var(--tl-font); cursor: pointer; vertical-align: middle; white-space: nowrap; }
+  font: 600 11px/1.4 var(--tl-font); cursor: pointer; white-space: nowrap; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
 .badge:hover, .badge:focus-visible { border-color: var(--tl-bronze); outline: none; }
 .badge .dot { width: 6px; height: 6px; border-radius: 50%; }
 .strip { display: block; margin-top: 4px; padding: 4px 8px; border-inline-start: 3px solid var(--tl-bronze);
@@ -138,6 +139,7 @@ class Scanner {
   private attached = new Map<HTMLAnchorElement, { comments: PublicComment[]; host: HTMLElement | null; hash: string }>();
   private io: IntersectionObserver;
   private popover: Popover;
+  private markers = new MarkerLayer(HOST_ATTR);
   private selfUrl = normalizeUrl(location.href);
 
   constructor(private ctx: Ctx) {
@@ -210,7 +212,7 @@ class Scanner {
   private render(a: HTMLAnchorElement) {
     const entry = this.attached.get(a);
     if (!entry) return;
-    entry.host?.remove();
+    if (entry.host) this.markers.remove(entry.host);
     entry.host = null;
     a.style.removeProperty('text-decoration');
     const comments = this.visible(entry.comments);
@@ -279,7 +281,8 @@ class Scanner {
     host.addEventListener('mouseenter', () => this.popover.hoverOpen(trigger, this.visible(entry.comments), a.href));
     host.addEventListener('mouseleave', () => this.popover.hoverLeave());
 
-    headlineElement(a).append(host);
+    if (mode === 'inline') headlineElement(a).append(host);
+    else this.markers.add(a, headlineElement(a), host, () => this.attached.delete(a));
     entry.host = host;
   }
 
@@ -291,7 +294,7 @@ class Scanner {
   removeAll() {
     this.popover.close();
     for (const [a, e] of this.attached) {
-      e.host?.remove();
+      if (e.host) this.markers.remove(e.host);
       a.style.removeProperty('text-decoration');
     }
     this.attached.clear();

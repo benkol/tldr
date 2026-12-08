@@ -34,3 +34,17 @@ export function el<K extends keyof HTMLElementTagNameMap>(
 export function clear(node: Element): void {
   while (node.firstChild) node.firstChild.remove();
 }
+
+const ICONS = {
+  mail: '<rect x="2.5" y="4.5" width="15" height="11" rx="2"/><path d="m3.5 6 6.5 5 6.5-5"/>',
+  key: '<circle cx="7" cy="12.5" r="3.5"/><path d="m9.5 10 6-6m-2 2 2 2m-4 0 1.5 1.5"/>',
+} as const;
+
+/** A small decorative line icon that follows the text colour. */
+export function icon(name: keyof typeof ICONS): HTMLSpanElement {
+  const span = document.createElement('span');
+  span.className = 'icon';
+  span.setAttribute('aria-hidden', 'true');
+  span.innerHTML = `<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${ICONS[name]}</svg>`;
+  return span;
+}

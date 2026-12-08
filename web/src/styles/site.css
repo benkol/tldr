@@ -122,6 +122,19 @@ textarea { min-height: 80px; resize: vertical; }
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .row .grow { flex: 1; min-width: 160px; }
 .error { color: var(--clickbait); }
+/* Field and its button as one control: icon · input · button. */
+.joined { display: flex; align-items: center; gap: 8px; padding: 4px; padding-inline-start: 12px; max-width: 460px;
+  background: var(--bg); border: 1px solid var(--line); border-radius: 12px; transition: border-color .15s, box-shadow .15s; }
+.joined:hover { border-color: color-mix(in srgb, var(--bronze) 45%, var(--line)); }
+.joined:focus-within { border-color: var(--bronze); background: var(--surface); box-shadow: 0 0 0 3px color-mix(in srgb, var(--bronze) 22%, transparent); }
+.joined .icon { display: flex; color: var(--muted); flex: none; }
+.joined:focus-within .icon { color: var(--bronze); }
+.joined input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--ink); font: inherit; padding: 8px 2px; outline: none; }
+.joined input::placeholder { color: var(--muted); opacity: .8; }
+.joined:dir(rtl) input:placeholder-shown { direction: rtl; }
+.joined .btn { flex: none; border-radius: 9px; }
+.code-input { letter-spacing: 6px; font-variant-numeric: tabular-nums; font-weight: 600; font-size: 17px; }
+.code-input::placeholder { letter-spacing: 4px; }
 .prose { max-width: 720px; }
 .prose li { margin-bottom: 6px; }
 

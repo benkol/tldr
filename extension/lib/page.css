@@ -68,6 +68,21 @@ textarea:focus, input:focus, select:focus { outline: 2px solid var(--tl-focus); 
 .providers { display: flex; gap: 8px; flex-wrap: wrap; }
 .link { background: none; border: 0; padding: 4px; font: inherit; font-size: 12px; color: var(--tl-bronze-dark); text-decoration: underline; cursor: pointer; }
 .email-signin { margin-top: 4px; }
+/* Field and its button as one control: icon · input · button. */
+.joined { display: flex; align-items: center; gap: 6px; padding: 3px; padding-inline-start: 10px;
+  background: var(--tl-bg); border: 1px solid var(--tl-line); border-radius: 10px; transition: border-color .15s, box-shadow .15s; }
+.joined:hover { border-color: color-mix(in srgb, var(--tl-bronze) 45%, var(--tl-line)); }
+.joined:focus-within { border-color: var(--tl-bronze); background: var(--tl-surface); box-shadow: 0 0 0 3px color-mix(in srgb, var(--tl-bronze) 22%, transparent); }
+.joined .icon { display: flex; color: var(--tl-muted); flex: none; }
+.joined:focus-within .icon { color: var(--tl-bronze); }
+.joined input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--tl-ink); font: inherit; padding: 6px 2px; outline: none; }
+.joined input:focus { outline: none; }
+.joined input::placeholder { color: var(--tl-muted); opacity: .8; }
+/* The address is typed left-to-right, but a Hebrew hint should read right-to-left. */
+.joined:dir(rtl) input:placeholder-shown { direction: rtl; }
+.joined .primary { flex: none; padding: 7px 14px; border-radius: 7px; }
+.code-input { letter-spacing: 6px; font-variant-numeric: tabular-nums; font-weight: 600; font-size: 16px !important; }
+.code-input::placeholder { letter-spacing: 4px; }
 
 .muted { color: var(--tl-muted); font-size: 12px; }
 .error { color: #b4533f; font-size: 12px; }

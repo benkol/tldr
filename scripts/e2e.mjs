@@ -63,17 +63,37 @@ try {
   const page = await context.newPage();
   await page.goto(`${FIX}/home.html`);
   await page.waitForTimeout(3500); // filter download, lookups, the delayed feed item
-  const badgeIn = async (id) => page.locator(`#${id} [data-tldr]`).count();
+  const badgeIn = async (id) => page.locator(`[data-tldr-for="${id}"]`).count();
+  const marker = (id) => page.locator(`[data-tldr-for="${id}"]`);
   check((await badgeIn('a1')) === 1, 'badge on ynet link despite utm/fbclid params');
   check((await badgeIn('a2')) === 1, 'badge on Facebook-wrapped mako link');
   check((await badgeIn('a3')) === 0, 'no badge on a link without notes');
   check((await badgeIn('a4')) === 0, 'no badge on an image-only link');
   check((await badgeIn('a5')) === 1, 'badge on a link added later (infinite feed)');
-  const badgeText = await page.locator('#a1 [data-tldr] .badge').textContent();
+  const badgeText = await marker('a1').locator('.badge').textContent();
   check(badgeText?.trim() === '2', `badge shows the count (got "${badgeText?.trim()}")`);
 
+  // --- markers float: no space in the headline, at the end of its last line, never clipped ---
+  check((await page.locator('#a1 a [data-tldr]').count()) === 0, 'marker is not inside the link (takes no space)');
+  const geo = await page.evaluate(() => {
+    const box = (el) => el.getBoundingClientRect();
+    const textEnd = (h) => { const r = document.createRange(); r.selectNodeContents(h.firstChild); const rs = [...r.getClientRects()]; return rs[rs.length - 1]; };
+    const m = (id) => document.querySelector(`[data-tldr-for="${id}"]`);
+    const vis = (id) => getComputedStyle(m(id)).visibility;
+    return {
+      a1: { text: textEnd(document.querySelector('#a1 h2')), marker: box(m('a1')), vis: vis('a1') },
+      a7: { clip: box(document.querySelector('#a7 .clip')), marker: box(m('a7')), vis: vis('a7') },
+      a8: { vis: m('a8') ? vis('a8') : 'hidden' },
+    };
+  });
+  const midY = (r) => r.top + r.height / 2;
+  check(geo.a1.vis === 'visible' && Math.abs(geo.a1.marker.right - (geo.a1.text.left - 4)) <= 2 && Math.abs(midY(geo.a1.marker) - midY(geo.a1.text)) <= 2,
+    `marker sits right after the text, centred on the line (${JSON.stringify({ text: geo.a1.text.left, marker: geo.a1.marker.right })})`);
+  check(geo.a7.vis === 'visible' && geo.a7.marker.right <= geo.a7.clip.left + 1, 'marker outside an overflow:hidden card still shows in full');
+  check(geo.a8.vis === 'hidden', 'marker of a carousel slide scrolled out of view is hidden');
+
   // --- popover ---
-  await page.locator('#a1 [data-tldr]').click();
+  await marker('a1').click();
   await page.waitForTimeout(300);
   check(page.url().endsWith('/home.html'), 'clicking the badge does not follow the link');
   const bodies = await page.locator('.pop .tl-body').allTextContents();
@@ -102,7 +122,7 @@ try {
   // --- voting when signed in ---
   await page.reload();
   await page.waitForTimeout(2000);
-  await page.locator('#a1 [data-tldr]').click();
+  await marker('a1').click();
   await page.waitForTimeout(400);
   const upBefore = Number(await page.locator('.pop .tl-btn').first().locator('span').textContent());
   await page.locator('.pop .tl-btn').first().click();
@@ -143,7 +163,7 @@ try {
     await chrome.storage.local.set({ settings: { ...settings, disabledSites: ['ynet.co.il.localhost'] } });
   });
   await page.waitForTimeout(500);
-  check((await page.locator('[data-tldr]').count()) === 0, 'turning the site off removes everything');
+  check((await page.locator('[data-tldr]:not([data-tldr="layer"])').count()) === 0, 'turning the site off removes everything');
 } finally {
   await context.close();
   server.close();
