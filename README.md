@@ -1,7 +1,9 @@
 # אמ;לק / TL;DR — v2
 
 Community notes on clickbait and misleading headlines, shown next to every link to the article, anywhere on the web.
-Official extension of the **אמ;לק** Facebook page.
+Official extension of the [**אמ;לק** Facebook page](https://www.facebook.com/this.is.amlk/).
+
+**Website:** [tldr.benkol.com](https://tldr.benkol.com) · [English](https://tldr.benkol.com/en/)
 
 ```
 packages/shared   URL normalization, hashing, Bloom filter, types, he/en strings (used everywhere)

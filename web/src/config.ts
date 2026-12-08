@@ -4,5 +4,5 @@ export const LINKS = {
   edge: '#install-edge', // TODO: Edge Add-ons URL
   firefox: '#install-firefox', // TODO: Firefox Add-ons URL
   github: 'https://github.com/benkol/tldr',
-  facebook: 'https://www.facebook.com/', // TODO: the אמ;לק Facebook page URL
+  facebook: 'https://www.facebook.com/this.is.amlk/',
 };
