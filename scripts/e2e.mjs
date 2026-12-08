@@ -70,8 +70,8 @@ try {
   check((await badgeIn('a3')) === 0, 'no badge on a link without notes');
   check((await badgeIn('a4')) === 0, 'no badge on an image-only link');
   check((await badgeIn('a5')) === 1, 'badge on a link added later (infinite feed)');
-  const badgeText = await marker('a1').locator('.badge').textContent();
-  check(badgeText?.trim() === '2', `badge shows the count (got "${badgeText?.trim()}")`);
+  const badgeLabel = await marker('a1').locator('.badge').getAttribute('aria-label');
+  check(/2/.test(badgeLabel ?? '') && !(await marker('a1').locator('.badge').textContent())?.trim(), `badge is just the icon, count in its label ("${badgeLabel}")`);
 
   // --- markers float: no space in the headline, at the end of its last line, never clipped ---
   check((await page.locator('#a1 a [data-tldr]').count()) === 0, 'marker is not inside the link (takes no space)');
@@ -84,6 +84,7 @@ try {
       a1: { text: textEnd(document.querySelector('#a1 h2')), marker: box(m('a1')), vis: vis('a1') },
       a7: { clip: box(document.querySelector('#a7 .clip')), marker: box(m('a7')), vis: vis('a7') },
       a8: { vis: m('a8') ? vis('a8') : 'hidden' },
+      sizes: ['a1', 'a9', 'a10', 'a11'].map((id) => Math.round(box(m(id)).width)),
     };
   });
   const midY = (r) => r.top + r.height / 2;
@@ -91,6 +92,9 @@ try {
     `marker sits right after the text, centred on the line (${JSON.stringify({ text: geo.a1.text.left, marker: geo.a1.marker.right })})`);
   check(geo.a7.vis === 'visible' && geo.a7.marker.right <= geo.a7.clip.left + 1, 'marker outside an overflow:hidden card still shows in full');
   check(geo.a8.vis === 'hidden', 'marker of a carousel slide scrolled out of view is hidden');
+  check(JSON.stringify(geo.sizes) === JSON.stringify([16, 14, 24, 28]), `marker follows the text size within 14–28px (20px→16, 13px→14, 30px→24, 60px→28: got ${geo.sizes})`);
+
+  await page.screenshot({ path: path.join(os.tmpdir(), 'tldr-e2e-feed.png') });
 
   // --- popover ---
   await marker('a1').click();

@@ -5,8 +5,11 @@
  * when that spot isn't actually visible (scrolled out of a carousel, under a sticky header, …).
  */
 
-const GAP = 4;
 const MARGIN = 2;
+/** Marker size relative to the headline's font size, within these bounds (px). */
+const SCALE = 0.8;
+const MIN_SIZE = 14;
+const MAX_SIZE = 28;
 
 interface Marker {
   host: HTMLElement;
@@ -157,7 +160,8 @@ export class MarkerLayer {
   private place(m: Marker, vw: number, vh: number): { x: number; y: number } | null {
     const line = lastLine(m.textEl);
     if (!line || line.bottom < 0 || line.top > vh || line.right < 0 || line.left > vw) return null;
-    const rtl = getComputedStyle(m.textEl).direction === 'rtl';
+    const style = getComputedStyle(m.textEl);
+    const rtl = style.direction === 'rtl';
 
     // Is the end of the text really on screen? Covers overflow clipping, sticky headers and modals.
     const probeX = rtl ? line.left + 2 : line.right - 2;
@@ -166,9 +170,17 @@ export class MarkerLayer {
     const hit = document.elementFromPoint(probeX, probeY);
     if (!hit || !this.ours(hit, m.anchor)) return null;
 
-    const w = m.host.offsetWidth;
-    const h = m.host.offsetHeight;
-    let x = rtl ? line.left - GAP - w : line.right + GAP;
+    // Follow the headline's text size, so it reads as part of the line.
+    const size = Math.round(Math.min(MAX_SIZE, Math.max(MIN_SIZE, (parseFloat(style.fontSize) || 16) * SCALE)));
+    const px = `${size}px`;
+    if (m.host.style.width !== px) {
+      m.host.style.setProperty('width', px, 'important');
+      m.host.style.setProperty('height', px, 'important');
+    }
+    const w = size;
+    const h = size;
+    const gap = Math.max(4, Math.round(size * 0.25));
+    let x = rtl ? line.left - gap - w : line.right + gap;
     x = Math.max(MARGIN, Math.min(x, vw - w - MARGIN));
     const y = line.top + (line.height - h) / 2;
     return { x, y };

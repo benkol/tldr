@@ -28,11 +28,11 @@ const SHADOW_CSS = `
 :host { all: initial; ${TOKENS} }
 @media (prefers-color-scheme: dark) { :host { ${TOKENS_DARK} } }
 * { box-sizing: border-box; }
-.badge { display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px 1px 3px;
-  border-radius: 999px; background: var(--tl-surface); border: 1px solid var(--tl-line); color: var(--tl-ink);
-  font: 600 11px/1.4 var(--tl-font); cursor: pointer; white-space: nowrap; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
-.badge:hover, .badge:focus-visible { border-color: var(--tl-bronze); outline: none; }
-.badge .dot { width: 6px; height: 6px; border-radius: 50%; }
+.badge { display: block; width: 100%; height: 100%; border-radius: 14%; cursor: pointer; line-height: 0;
+  box-shadow: 0 1px 3px rgba(0,0,0,.18); transition: transform .12s, box-shadow .12s; }
+.badge svg { display: block; width: 100%; height: 100%; }
+.badge:hover { transform: scale(1.15); box-shadow: 0 2px 6px rgba(0,0,0,.25); }
+.badge:focus-visible { outline: 2px solid var(--tl-focus); outline-offset: 2px; }
 .strip { display: block; margin-top: 4px; padding: 4px 8px; border-inline-start: 3px solid var(--tl-bronze);
   background: var(--tl-surface); color: var(--tl-ink); font: 13px/1.45 var(--tl-font); cursor: pointer; border-radius: 4px; text-align: start; }
 .strip b { font-weight: 600; }
@@ -236,9 +236,7 @@ class Scanner {
     const host = el('span', { [HOST_ATTR]: '' });
     const root = host.attachShadow({ mode: SHADOW_MODE });
     root.append(el('style', null, SHADOW_CSS));
-    const types = this.ctx.types;
     const top = comments[0]!;
-    const color = types.find((x) => x.code === top.type)?.color ?? '#8a6a42';
 
     let trigger: HTMLElement;
     if (mode === 'inline') {
@@ -255,8 +253,7 @@ class Scanner {
         'span',
         { class: 'badge', role: 'button', tabindex: '0', title: commentsLabel(lang, comments.length), 'aria-label': `${t(lang, 'appName')}: ${commentsLabel(lang, comments.length)}` },
       );
-      trigger.insertAdjacentHTML('beforeend', logoSvg(14));
-      trigger.append(el('span', { class: 'dot', style: { background: color } }), String(comments.length));
+      trigger.insertAdjacentHTML('beforeend', logoSvg(18));
     }
     root.append(trigger);
 
