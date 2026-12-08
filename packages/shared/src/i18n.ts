@@ -43,6 +43,7 @@ const he = {
   rateLimited: 'יותר מדי פעולות, נסו שוב בעוד דקה.',
   // account
   signIn: 'התחברות',
+  signInToKeep: 'התחברו כדי להצביע ולשמור את התגובות שלכם',
   signInGoogle: 'התחברות עם Google',
   signInFacebook: 'התחברות עם Facebook',
   signInDev: 'התחברות פיתוח',
@@ -161,6 +162,7 @@ const en: Strings = {
   error: 'Something went wrong, please try again.',
   rateLimited: 'Too many actions, try again in a minute.',
   signIn: 'Sign in',
+  signInToKeep: 'Sign in to vote and keep your comments',
   signInGoogle: 'Sign in with Google',
   signInFacebook: 'Sign in with Facebook',
   signInDev: 'Dev sign-in',

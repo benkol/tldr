@@ -1,8 +1,7 @@
 import { browser } from '#imports';
 import { MAX_BODY, commentsLabel, dirOf, t, typeLabel, type CommentType, type Lang, type ViewerComment } from '@tldr/shared';
 import { clear, el } from '@tldr/shared/dom';
-import { getSettings, isDisabled, langOf, saveSettings, send } from '../../lib/client';
-import { renderAccount } from '../../lib/account';
+import { getSettings, isDisabled, langOf, openAccount, saveSettings, send, siteUrl } from '../../lib/client';
 import type { AuthState, PageInfo, Settings } from '../../lib/messages';
 import { COMMENT_CSS, logoSvg } from '../../lib/styles';
 import { errorText, renderList } from '../../lib/ui';
@@ -113,21 +112,16 @@ async function render() {
 
   if (!page) {
     wrap.append(el('p', { class: 'muted' }, t(lang, 'notAvailable')));
-    wrap.append(el('h2', null, t(lang, 'account')), renderAccount(lang, auth, onAuth));
+    wrap.append(accountLine());
     return;
   }
 
-  const articleBox = el('div', { class: 'card' }, el('p', { class: 'muted' }, t(lang, 'loading')));
-  wrap.append(articleBox);
+  const loading = el('p', { class: 'muted' }, t(lang, 'loading'));
+  wrap.append(loading);
   const res = await send({ type: 'article', url: page.url });
-  clear(articleBox);
+  loading.remove();
   const comments = res.data?.comments ?? [];
   const mine = comments.find((c) => c.mine) ?? null;
-
-  articleBox.append(
-    el('p', { class: 'article-title', dir: 'auto' }, res.data?.article?.title ?? page.title ?? ''),
-    el('p', { class: 'article-domain' }, tabHost),
-  );
 
   wrap.append(el('h2', null, comments.length ? commentsLabel(lang, comments.length) : t(lang, 'noComments')));
   if (comments.length) {
@@ -138,7 +132,7 @@ async function render() {
         types,
         signedIn: auth.signedIn,
         url: page.url,
-        onNeedSignIn: () => accountSection.scrollIntoView({ behavior: 'smooth' }),
+        onNeedSignIn: () => void signIn(),
         onEdit: (c) => {
           const form = composeForm(c, () => void render());
           listCard.replaceChildren(form);
@@ -158,8 +152,7 @@ async function render() {
     wrap.append(el('h2', null, t(lang, 'addTldr')), el('div', { class: 'card' }, composeForm(null, () => void render())));
   }
 
-  const accountSection = el('div', null, el('h2', null, t(lang, 'account')), el('div', { class: 'card' }, renderAccount(lang, auth, onAuth)));
-  wrap.append(accountSection);
+  wrap.append(accountLine());
 
   const disabled = isDisabled(settings, tabHost);
   wrap.append(
@@ -192,9 +185,36 @@ async function render() {
   );
 }
 
-function onAuth(a: AuthState) {
-  auth = a;
-  void render();
+async function signIn() {
+  await openAccount();
+  window.close();
+}
+
+/** One line instead of the full account box: sign-in itself happens on the options page. */
+function accountLine(): HTMLElement {
+  const me = auth.me;
+  if (!auth.signedIn) {
+    return el('p', { class: 'account-line' }, el('button', { class: 'link', type: 'button', onclick: () => void signIn() }, t(lang, 'signInToKeep')));
+  }
+  if (!me?.nickname) {
+    return el('p', { class: 'account-line' }, el('button', { class: 'link', type: 'button', onclick: () => void signIn() }, t(lang, 'chooseNickname')));
+  }
+  return el(
+    'p',
+    { class: 'account-line' },
+    el('span', null, t(lang, 'signedInAs', { name: '' })),
+    el('a', { href: siteUrl(lang, '/account/'), target: '_blank', rel: 'noopener' }, el('bdi', null, me.nickname)),
+    el('span', { 'aria-hidden': 'true' }, ' · '),
+    el('button', {
+      class: 'link',
+      type: 'button',
+      onclick: async () => {
+        const res = await send({ type: 'signOut' });
+        if (res.ok && res.data) auth = res.data;
+        void render();
+      },
+    }, t(lang, 'signOut')),
+  );
 }
 
 (async () => {

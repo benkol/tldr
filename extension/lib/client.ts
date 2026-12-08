@@ -4,6 +4,11 @@ import { detectLang, type Lang } from '@tldr/shared';
 
 export const API_BASE: string = (import.meta.env.WXT_API_BASE ?? 'https://tldr.benkol.com').replace(/\/$/, '');
 export const SITE_BASE = API_BASE;
+/** Opens the options page at its account section (sign-in lives there, not in the popup). */
+export function openAccount(): Promise<unknown> {
+  return browser.tabs.create({ url: browser.runtime.getURL('/options.html#account') });
+}
+
 export const IS_DEV = /localhost|127\.0\.0\.1/.test(API_BASE);
 
 /** Typed request to the background service worker. */

@@ -10,7 +10,7 @@ import {
   type CommentType,
   type Me,
 } from '@tldr/shared';
-import { API_BASE } from '../lib/client';
+import { API_BASE, openAccount } from '../lib/client';
 import type { AuthState, LookupHit, Msg, Provider, Responses, Result } from '../lib/messages';
 
 const API = `${API_BASE}/api/v1`;
@@ -355,7 +355,7 @@ async function handle(msg: Msg, tabId?: number): Promise<unknown> {
       await browser.storage.session.remove('pendingEmail');
       return signedOut();
     case 'openOptions':
-      await browser.runtime.openOptionsPage();
+      await openAccount();
       return null;
   }
 }

@@ -67,7 +67,7 @@ function render() {
       el('div', { class: 'field' }, el('label', { class: 'title', for: 'min' }, t(lang, 'minScore')), minScore),
       el('div', { class: 'field' }, el('label', { class: 'title', for: 'sites' }, t(lang, 'disabledSites')), sites),
       el('hr'),
-      el('h2', null, t(lang, 'account')),
+      el('h2', { id: 'account' }, t(lang, 'account')),
       renderAccount(lang, auth, (a) => {
         auth = a;
         render();
@@ -82,4 +82,6 @@ function render() {
   settings = await getSettings();
   auth = (await send({ type: 'auth' })).data ?? auth;
   render();
+  // Opened from "Sign in" in the popup or on a page: go straight to the account section.
+  if (location.hash === '#account') document.getElementById('account')?.scrollIntoView({ block: 'start' });
 })();
