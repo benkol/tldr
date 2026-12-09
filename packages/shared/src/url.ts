@@ -92,17 +92,43 @@ function isTrackingParam(key: string): boolean {
   return TRACKING_PREFIXES.some((p) => key.startsWith(p));
 }
 
+/**
+ * Redirect wrappers that carry the destination inside their own URL, so it can be read
+ * locally without a request. (Shorteners like bit.ly don't, and are deliberately not resolved.)
+ */
+const WRAPPERS: Array<{ host: RegExp; path?: RegExp; target: (u: URL) => string | null }> = [
+  // Facebook, Messenger
+  { host: /^(l|lm)\.facebook\.com$/, path: /^\/l\.php$/, target: (u) => u.searchParams.get('u') },
+  { host: /^l\.messenger\.com$/, path: /^\/l\.php$/, target: (u) => u.searchParams.get('u') },
+  // Instagram, Threads
+  { host: /^l\.instagram\.com$/, target: (u) => u.searchParams.get('u') },
+  { host: /^l\.threads\.(net|com)$/, target: (u) => u.searchParams.get('u') },
+  // Google search results
+  { host: /(^|\.)google\.[a-z.]+$/, path: /^\/url$/, target: (u) => u.searchParams.get('q') ?? u.searchParams.get('url') },
+  // YouTube descriptions and comments
+  { host: /^(www\.|m\.)?youtube\.com$/, path: /^\/redirect$/, target: (u) => u.searchParams.get('q') },
+  // LinkedIn
+  { host: /^(www\.)?linkedin\.com$/, path: /^\/redir\/redirect\/?$/, target: (u) => u.searchParams.get('url') },
+  // Reddit
+  { host: /^out\.reddit\.com$/, target: (u) => u.searchParams.get('url') },
+  // Outlook / Microsoft 365 Safe Links
+  { host: /\.safelinks\.protection\.outlook\.com$/, target: (u) => u.searchParams.get('url') },
+  // VK
+  { host: /^(away\.)?vk\.com$/, path: /^\/away\.php$/, target: (u) => u.searchParams.get('to') },
+  // href.li puts the whole destination in the query string: https://href.li/?https://…
+  { host: /^href\.li$/, target: (u) => (u.search.length > 1 ? decodeURIComponent(u.search.slice(1)) : null) },
+];
+
 /** Unwrap redirect wrappers such as l.facebook.com/l.php?u=… and google.com/url?q=… */
 function unwrap(url: URL): URL {
   for (let i = 0; i < 3; i++) {
     const host = url.hostname.toLowerCase();
+    const wrapper = WRAPPERS.find((w) => w.host.test(host) && (!w.path || w.path.test(url.pathname)));
     let target: string | null = null;
-    if (/^(l|lm)\.facebook\.com$/.test(host) && url.pathname === '/l.php') {
-      target = url.searchParams.get('u');
-    } else if (/(^|\.)google\.[a-z.]+$/.test(host) && url.pathname === '/url') {
-      target = url.searchParams.get('q') ?? url.searchParams.get('url');
-    } else if (host === 'out.reddit.com') {
-      target = url.searchParams.get('url');
+    try {
+      target = wrapper ? wrapper.target(url) : null;
+    } catch {
+      return url;
     }
     if (!target) return url;
     try {
