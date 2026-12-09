@@ -52,7 +52,7 @@ img, svg { max-width: 100%; }
 .nav a[aria-current="page"] { background: var(--bronze-soft); font-weight: 600; }
 .nav .lang { border: 1px solid var(--line); }
 
-main { padding: 40px 0 64px; min-height: 60vh; }
+main { padding: 40px 0 64px; min-height: 60vh; overflow-x: clip; }
 h1 { font-size: clamp(28px, 5vw, 40px); line-height: 1.2; margin: 0 0 12px; }
 h2 { font-size: 22px; margin: 40px 0 12px; }
 h3 { font-size: 17px; margin: 0 0 6px; }
@@ -62,7 +62,21 @@ p { margin: 0 0 12px; }
 .small { font-size: 14px; }
 
 /* hero */
-.hero { display: grid; grid-template-columns: 1fr; gap: 32px; align-items: center; }
+.hero { position: relative; isolation: isolate; display: grid; grid-template-columns: 1fr; gap: 32px; align-items: center;
+  padding: 24px 0 48px; }
+/* Full-width background band: papers and phones on the demo's side, empty space behind the text.
+   English (text on the left) uses the image as is; Hebrew uses a mirrored copy. */
+.hero::before { content: ""; position: absolute; z-index: -1; top: -40px; bottom: 0; inset-inline: calc(50% - 50vw);
+  background: url(/hero-bg-he.webp) left center / cover no-repeat; }
+.hero:dir(ltr)::before { background-image: url(/hero-bg-en.webp); background-position: right center; }
+/* Fade the band into the page at the bottom. */
+.hero::after { content: ""; position: absolute; z-index: -1; bottom: 0; height: 80px; inset-inline: calc(50% - 50vw);
+  background: linear-gradient(to bottom, transparent, var(--bg)); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .hero::before { opacity: .07; } }
+@media (max-width: 819px) {
+  /* Stacked: the papers would sit under the text, so keep them faint. */
+  .hero::before { opacity: .35; }
+}
 @media (min-width: 820px) { .hero { grid-template-columns: 1fr 1.1fr; gap: 48px; } }
 .hero h1 { font-size: clamp(32px, 5.5vw, 48px); line-height: 1.12; letter-spacing: -.01em; }
 .cta { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 20px; }
@@ -89,9 +103,7 @@ p { margin: 0 0 12px; }
 .hero-brand img { width: 28px; height: 28px; border-radius: 6px; }
 @media (prefers-color-scheme: dark) { .hero-brand { color: var(--bronze); } }
 
-.demo-stage { position: relative; isolation: isolate; padding: 18px 0 40px; }
-.demo-stage::before { content: ""; position: absolute; inset: -10% -6%; z-index: -1;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--bronze) 22%, transparent), transparent); }
+.demo-stage { position: relative; padding: 18px 0 40px; }
 .demo-window { --loop: 11s; --from-x: -120px; position: relative; background: var(--surface); border: 1px solid var(--line);
   border-radius: 14px; box-shadow: 0 24px 60px -20px rgba(60, 40, 20, .35); }
 .demo-window:dir(rtl) { --from-x: 120px; }
