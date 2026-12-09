@@ -26,10 +26,17 @@ const copy = {
     privacyTitle: 'פרטיות קודם כל',
     privacy:
       'התוסף לא שולח לשרת את הכתובות שאתם גולשים בהן. רשימה מקוצרת של הכתבות שיש עליהן תגובות נשמרת במחשב שלכם, וההתאמה נעשית שם. אפשר לכתוב גם בלי חשבון.',
+    heroTitle: 'מה הכותרת לא מספרת לכם',
+    demoLabel:
+      'הדגמה: בפיד חדשות מופיע הסימן ; בסוף שתי כותרות. לחיצה על הראשונה מראה תגובת קליקבייט: ״הוא חיבק את אמא שלו״. לחיצה על השנייה מראה תגובה שהכותרת מטעה: המחקר נעשה על 12 עכברים.',
+    demoSite: 'news.example',
+    demoTime: 'לפני שעה',
     demoHeadline: 'לא תאמינו מה הוא עשה ברגע שירד מהמטוס',
     demoComment: 'הוא חיבק את אמא שלו.',
-    demoOther: 'המחקר נעשה על 12 עכברים, לא על בני אדם',
-    demoOtherComment: 'הממצא לא נבדק בבני אדם.',
+    demoOther: 'מחקר חדש: קפה מרפא סרטן',
+    demoOtherComment: 'המחקר נעשה על 12 עכברים, לא על בני אדם.',
+    demoPlain: 'תחזית: גשם בצפון מחר בבוקר',
+    oneNote: 'תגובה אחת',
   },
   en: {
     intro:
@@ -49,18 +56,25 @@ const copy = {
     privacyTitle: 'Privacy first',
     privacy:
       'The extension never sends the addresses you browse to the server. A compact list of articles that have notes is kept on your computer, and matching happens there. You can post without an account.',
+    heroTitle: 'See what the headline isn’t telling you',
+    demoLabel:
+      'Demo: in a news feed, the ; mark appears at the end of two headlines. Clicking the first shows a clickbait note: “He hugged his mom.” Clicking the second shows a misleading note: the study was on 12 mice.',
+    demoSite: 'news.example',
+    demoTime: '1h ago',
     demoHeadline: 'You won’t believe what he did the moment he got off the plane',
     demoComment: 'He hugged his mom.',
     demoOther: 'Coffee cures cancer, new study finds',
     demoOtherComment: 'The study was on 12 mice, not people.',
+    demoPlain: 'Rain expected in the north tomorrow morning',
+    oneNote: '1 note',
   },
 }[lang];
 ---
 <Base lang={lang}>
   <section class="hero">
     <div>
-      <img class="hero-logo" src="/favicon.svg" alt="" width="72" height="72" />
-      <h1>{t(lang, 'appName')} — {t(lang, 'tagline')}</h1>
+      <p class="hero-brand"><img src="/favicon.svg" alt="" width="28" height="28" />{t(lang, 'appName')}</p>
+      <h1>{copy.heroTitle}</h1>
       <p class="lead">{copy.intro}</p>
       <p class="muted small">{copy.official}</p>
       <div class="cta" id="install">
@@ -71,25 +85,45 @@ const copy = {
       </div>
     </div>
 
-    <div class="card demo" aria-label={lang === 'he' ? 'הדגמה' : 'Demo'}>
-      <div class="demo-feed">
-        <div>
-          <a class="demo-link" href="#install">{copy.demoHeadline}</a>
-          <span class="demo-badge"><img src="/favicon.svg" alt="" /><span class="dot" style="width:6px;height:6px;border-radius:50%;background:var(--clickbait)"></span>2</span>
-        </div>
-        <div>
-          <a class="demo-link" href="#install">{copy.demoOther}</a>
-          <span class="demo-badge"><img src="/favicon.svg" alt="" /><span style="width:6px;height:6px;border-radius:50%;background:var(--misleading)"></span>1</span>
-        </div>
-      </div>
-      <div class="card demo-pop">
-        <div class="comment">
-          <div class="meta"><span class="chip clickbait">{t(lang, 'type_clickbait')}</span><bdi>dana</bdi> · ▲ 24</div>
-          <p class="body">{copy.demoComment}</p>
-        </div>
-        <div class="comment">
-          <div class="meta"><span class="chip misleading">{t(lang, 'type_misleading')}</span><bdi>yoni</bdi> · ▲ 7</div>
-          <p class="body">{copy.demoOtherComment}</p>
+    <div class="demo-stage" role="img" aria-label={copy.demoLabel}>
+      <div class="demo-window" aria-hidden="true">
+        <div class="demo-bar"><i></i><i></i><i></i><span>{copy.demoSite}</span></div>
+        <div class="demo-feed">
+          <div class="demo-row">
+            <span class="demo-thumb t1"></span>
+            <div>
+              <p class="demo-headline">{copy.demoHeadline}<span class="demo-mark m1"><img src="/favicon.svg" alt="" /><svg class="demo-cursor c1" viewBox="0 0 16 22"><path d="M1 1v17l4.5-4.2 3 6.7 3-1.4-3-6.5H15z" /></svg></span></p>
+              <p class="demo-meta">{copy.demoSite} · {copy.demoTime}</p>
+            </div>
+            <div class="demo-pop p1">
+              <div class="demo-pop-head"><img src="/favicon.svg" alt="" />{t(lang, 'appName')} · {copy.oneNote}</div>
+              <div class="comment">
+                <div class="meta"><span class="chip clickbait">{t(lang, 'type_clickbait')}</span><bdi>dana</bdi> · ▲ 24</div>
+                <p class="body">{copy.demoComment}</p>
+              </div>
+            </div>
+          </div>
+          <div class="demo-row">
+            <span class="demo-thumb t2"></span>
+            <div>
+              <p class="demo-headline">{copy.demoOther}<span class="demo-mark m2"><img src="/favicon.svg" alt="" /><svg class="demo-cursor c2" viewBox="0 0 16 22"><path d="M1 1v17l4.5-4.2 3 6.7 3-1.4-3-6.5H15z" /></svg></span></p>
+              <p class="demo-meta">{copy.demoSite} · {copy.demoTime}</p>
+            </div>
+            <div class="demo-pop p2">
+              <div class="demo-pop-head"><img src="/favicon.svg" alt="" />{t(lang, 'appName')} · {copy.oneNote}</div>
+              <div class="comment">
+                <div class="meta"><span class="chip misleading">{t(lang, 'type_misleading')}</span><bdi>yoni</bdi> · ▲ 7</div>
+                <p class="body">{copy.demoOtherComment}</p>
+              </div>
+            </div>
+          </div>
+          <div class="demo-row">
+            <span class="demo-thumb t3"></span>
+            <div>
+              <p class="demo-headline">{copy.demoPlain}</p>
+              <p class="demo-meta">{copy.demoSite} · {copy.demoTime}</p>
+            </div>
+          </div>
         </div>
       </div>
     </div>
