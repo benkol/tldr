@@ -8,6 +8,7 @@ import { readFile, mkdir, mkdtemp } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { chromium } from 'playwright-core';
+import { renderTiles } from './tiles.mjs';
 
 const root = path.resolve(import.meta.dirname, '../..');
 const out = path.join(root, 'extension', 'store-assets');
@@ -142,24 +143,8 @@ try {
     shots.push(inlineShot);
   }
 
-  // Promo tiles.
-  const logo = (await readFile(path.join(root, 'scripts', 'logo.svg'), 'utf8')).replace(/<\?xml[^>]*>/, '');
-  const tile = await ctx.newPage();
-  for (const [name, w, h, big] of [['promo-small-440x280', 440, 280, false], ['promo-marquee-1400x560', 1400, 560, true]]) {
-    await tile.setViewportSize({ width: w, height: h });
-    await tile.setContent('<!doctype html><html dir="rtl"><body></body></html>');
-    await tile.evaluate(({ w, h, big, icon }) => {
-      document.documentElement.innerHTML = `<body style="margin:0;width:${w}px;height:${h}px;display:flex;align-items:center;justify-content:center;gap:${big ? 48 : 22}px;
-        background:linear-gradient(135deg,#f7f1e6,#e8dcc8);font-family:'Segoe UI',Arial,sans-serif;color:#2b2118">
-        <div style="width:${big ? 220 : 110}px;height:${big ? 220 : 110}px;flex:none">${icon.replace(/width="\d+"/, 'width="100%"').replace(/height="\d+"/, 'height="100%"')}</div>
-        <div><div style="font-size:${big ? 92 : 46}px;font-weight:800;line-height:1">אמ;לק</div>
-        <div style="font-size:${big ? 52 : 26}px;font-weight:700;margin-top:${big ? 10 : 4}px;color:#5a4126">TL;DR</div>
-        <div style="font-size:${big ? 30 : 15}px;margin-top:${big ? 18 : 10}px;white-space:nowrap;line-height:1.35;color:#4a3d30" dir="rtl">הסיפור האמיתי מאחורי הכותרת</div></div></body>`;
-    }, { w, h, big, icon: logo });
-    const p = path.join(out, `${name}.png`);
-    await tile.screenshot({ path: p });
-    shots.push(p);
-  }
+  // Promo tiles (also runnable on their own: node scripts/store/tiles.mjs).
+  shots.push(...(await renderTiles(ctx)));
 } finally {
   await ctx.close();
   server.close();
