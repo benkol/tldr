@@ -86,6 +86,10 @@ export default defineContentScript({
         if (isDisabled(settings, location.hostname)) scanner.removeAll();
         else scanner.rerender();
       }
+      // New notes may exist (the user posted one, or a newer filter arrived): check the page's links again.
+      const etag = (v: unknown) => (v as { etag?: string } | undefined)?.etag;
+      const newFilter = changes.filterStore && etag(changes.filterStore.newValue) !== etag(changes.filterStore.oldValue);
+      if ((changes.localHits || newFilter) && !isDisabled(settings, location.hostname)) scanner.recheck();
       if (changes.token) ctx.signedIn = Boolean(changes.token.newValue);
     });
   },
@@ -131,7 +135,8 @@ function headlineElement(a: HTMLAnchorElement): Element {
 }
 
 class Scanner {
-  private seen = new WeakSet<HTMLAnchorElement>();
+  /** anchor → the href it had when it was checked; sites swap a card's link in place, so a new href is checked again */
+  private seen = new WeakMap<HTMLAnchorElement, string>();
   private queue = new Set<HTMLAnchorElement>();
   private flushTimer: number | undefined;
   private mutationTimer: number | undefined;
@@ -158,16 +163,42 @@ class Scanner {
     new MutationObserver(() => {
       clearTimeout(this.mutationTimer);
       this.mutationTimer = window.setTimeout(() => this.scanAll(), 500);
-    }).observe(document.documentElement, { childList: true, subtree: true });
+    }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['href'] });
   }
 
   scanAll() {
     for (const a of document.querySelectorAll<HTMLAnchorElement>('a[href]')) {
-      if (this.seen.has(a)) continue;
-      this.seen.add(a);
+      const before = this.seen.get(a);
+      if (before === a.href) continue;
+      this.seen.set(a, a.href);
+      if (before !== undefined) {
+        // Only the tracking params or fragment changed: same article, keep what's there.
+        if (normalizeUrl(before) === normalizeUrl(a.href)) continue;
+        this.detach(a);
+        this.io.unobserve(a); // observing again reports it even if it's already on screen
+      }
       if (!this.isCandidate(a)) continue;
       this.io.observe(a);
     }
+  }
+
+  /** Look up links without notes again; only the ones near the screen, the rest when they get there. */
+  recheck() {
+    for (const a of document.querySelectorAll<HTMLAnchorElement>('a[href]')) {
+      if (this.attached.has(a) || !this.isCandidate(a)) continue;
+      this.seen.set(a, a.href);
+      this.io.unobserve(a);
+      this.io.observe(a);
+    }
+  }
+
+  /** Forget a link's notes and remove its marker. */
+  private detach(a: HTMLAnchorElement) {
+    const entry = this.attached.get(a);
+    if (!entry) return;
+    if (entry.host) this.markers.remove(entry.host);
+    a.style.removeProperty('text-decoration');
+    this.attached.delete(a);
   }
 
   private isCandidate(a: HTMLAnchorElement): boolean {

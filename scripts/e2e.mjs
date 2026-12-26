@@ -62,7 +62,7 @@ try {
   // --- badges on a feed page ---
   const page = await context.newPage();
   await page.goto(`${FIX}/home.html`);
-  await page.waitForTimeout(3500); // filter download, lookups, the delayed feed item
+  await page.waitForTimeout(4500); // filter download, lookups, the delayed feed item and swapped cards
   const badgeIn = async (id) => page.locator(`[data-tldr-for="${id}"]`).count();
   const marker = (id) => page.locator(`[data-tldr-for="${id}"]`);
   check((await badgeIn('a1')) === 1, 'badge on ynet link despite utm/fbclid params');
@@ -70,6 +70,8 @@ try {
   check((await badgeIn('a3')) === 0, 'no badge on a link without notes');
   check((await badgeIn('a4')) === 0, 'no badge on an image-only link');
   check((await badgeIn('a5')) === 1, 'badge on a link added later (infinite feed)');
+  check((await badgeIn('a13')) === 1, 'badge appears when a card is swapped to an article with notes');
+  check((await page.evaluate(() => window.a14HadMarker)) && (await badgeIn('a14')) === 0, 'badge goes away when a card is swapped to an article without notes');
   const badgeLabel = await marker('a1').locator('.badge').getAttribute('aria-label');
   check(/2/.test(badgeLabel ?? '') && !(await marker('a1').locator('.badge').textContent())?.trim(), `badge is just the icon, count in its label ("${badgeLabel}")`);
 
@@ -96,6 +98,18 @@ try {
 
   await page.screenshot({ path: path.join(os.tmpdir(), 'tldr-e2e-feed.png') });
 
+  // Below the fold, and markers off screen are hidden, so scroll there first.
+  await page.evaluate(() => scrollBy(0, document.querySelector('#a12').getBoundingClientRect().top - 200));
+  await page.waitForTimeout(600);
+  const cut = await page.evaluate(() => {
+    const m = document.querySelector('[data-tldr-for="a12"]');
+    return { clamp: document.querySelector('#a12 .clamp').getBoundingClientRect().toJSON(), marker: m.getBoundingClientRect().toJSON(), vis: getComputedStyle(m).visibility };
+  });
+  check(cut.vis === 'visible' && cut.marker.bottom <= cut.clamp.bottom && midY(cut.marker) > midY(cut.clamp),
+    'marker of a headline cut off with "…" sits on its last visible line');
+  await page.evaluate(() => scrollTo(0, 0));
+  await page.waitForTimeout(300);
+
   // --- popover ---
   await marker('a1').click();
   await page.waitForTimeout(300);
@@ -111,9 +125,38 @@ try {
   // --- anonymous post, then sign in moves it to the account ---
   const post = await send({ type: 'post', url: `${FIX}/article.html`, title: 'הטריק שיחסוך לכם אלפי שקלים', commentType: 'clickbait', body: 'לבטל את המנוי לטלוויזיה. זה הטריק.' });
   check(post.ok, `anonymous post accepted${post.ok ? '' : ` (${post.error})`}`);
-  await page.reload();
+  // A new article every run, so only the extension's own memory of the note can find it.
+  const fresh = `e2e${Date.now()}`;
+  await page.goto(`${FIX}/home.html?fresh=${fresh}`);
+  await page.locator('#a15').scrollIntoViewIfNeeded();
   await page.waitForTimeout(2000);
-  check((await badgeIn('a6')) === 1, "author sees the new note's badge immediately");
+  check((await badgeIn('a15')) === 0, 'no badge on a new article');
+  await send({ type: 'post', url: `${FIX}/news/article/${fresh}`, title: 'כתבה חדשה', commentType: 'clickbait', body: 'הערה ראשונה על כתבה חדשה.' });
+  await page.waitForTimeout(1500);
+  check((await badgeIn('a15')) === 1, "author sees the new note's badge on a page that was already open");
+  // The browser stops an idle background worker, which used to lose the note until the next filter refresh.
+  const cdp = await context.newCDPSession(page);
+  const { targetInfos } = await cdp.send('Target.getTargets');
+  const worker = targetInfos.find((x) => x.type === 'service_worker' && x.url.includes(extId));
+  if (worker) await cdp.send('Target.closeTarget', { targetId: worker.targetId });
+  check(Boolean(worker), 'background worker stopped');
+  await page.reload();
+  await page.waitForTimeout(2500);
+  check((await badgeIn('a15')) === 1, "the new note's badge survives the background worker being stopped");
+
+  // --- someone else's note: found once the saved filter is a few minutes old, not after 15 ---
+  const staleFilter = () => ext.evaluate(async () => {
+    const { filterStore } = await chrome.storage.local.get('filterStore');
+    const bytes = Uint8Array.from(atob(filterStore.data), (c) => c.charCodeAt(0)).fill(0, 12); // no articles
+    await chrome.storage.local.set({ localHits: {}, filterStore: { data: btoa(String.fromCharCode(...bytes)), etag: '"old"', fetchedAt: Date.now() - 4 * 60_000 } });
+  });
+  await page.goto('about:blank');
+  await staleFilter();
+  const again = (await cdp.send('Target.getTargets')).targetInfos.find((x) => x.type === 'service_worker' && x.url.includes(extId));
+  if (again) await cdp.send('Target.closeTarget', { targetId: again.targetId });
+  await page.goto(`${FIX}/home.html`);
+  await page.waitForTimeout(3000);
+  check((await badgeIn('a1')) === 1, 'a 4-minute-old filter is refreshed before links are checked');
 
   const signIn = await send({ type: 'signIn', provider: 'dev', devUser: `e2e-${Date.now()}` });
   check(signIn.ok && signIn.data.signedIn, `dev sign-in through identity.launchWebAuthFlow${signIn.ok ? '' : ` (${signIn.error})`}`);
@@ -121,7 +164,7 @@ try {
   const named = await send({ type: 'nickname', nickname: nick });
   check(named.ok && named.data.me.nickname === nick, 'nickname saved');
   const profile = await (await fetch(`${API}/api/v1/users/${nick}`)).json();
-  check(profile.comments?.[0]?.body === 'לבטל את המנוי לטלוויזיה. זה הטריק.', 'anonymous note moved to the account');
+  check(profile.comments?.some((c) => c.body === 'לבטל את המנוי לטלוויזיה. זה הטריק.'), 'anonymous note moved to the account');
 
   // --- voting when signed in ---
   await page.reload();

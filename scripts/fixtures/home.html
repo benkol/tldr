@@ -28,13 +28,27 @@
   <article id="a9"><a href="https://www.ynet.co.il/news/article/seed001?ref=small" style="font-size:13px">לא תאמינו מה הוא עשה ברגע שירד מהמטוס</a></article>
   <article id="a10"><a href="https://www.ynet.co.il/news/article/seed001?ref=big"><h2 style="font-size:30px">לא תאמינו מה הוא עשה</h2></a></article>
   <article id="a11"><a href="https://www.ynet.co.il/news/article/seed001?ref=huge"><h2 style="font-size:60px">לא תאמינו מה הוא</h2></a></article>
+  <!-- A headline cut to two lines with "…": the marker goes after the last visible line, not the hidden ones. -->
+  <article id="a12"><div class="clamp" style="overflow:hidden;width:190px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2"><a href="https://www.ynet.co.il/news/article/seed001?ref=clamp"><h2>לא תאמינו מה הוא עשה ברגע שירד מהמטוס ומה קרה לו מיד אחר כך בטרמינל</h2></a></div></article>
+  <!-- Cards whose link is swapped in place after load (as Taboola does on ynet). -->
+  <article id="a13"><a href="https://www.ynet.co.il/news/article/no-comments-here?ref=swap"><h2>כתבה רגילה שתוחלף בכתבה אחרת</h2></a></article>
+  <article id="a14"><a href="https://www.ynet.co.il/news/article/seed001?ref=swap"><h2>כתבה עם תגובות שתוחלף בכתבה רגילה</h2></a></article>
   <div id="later"></div>
-  <script>
+  <!-- Links to an article nobody has written about yet: home.html?fresh=<id> -->
+<article id="a15"><a href="/fresh"><h2>כתבה חדשה לגמרי שעוד אין עליה שום הערה</h2></a></article>
+<script>document.querySelector('#a15 a').href = `/news/article/${new URLSearchParams(location.search).get('fresh') ?? 'none'}`;</script>
+<script>
     // Simulates an infinite feed adding content after load.
     setTimeout(() => {
       document.getElementById('later').innerHTML =
         '<article id="a5"><a href="https://www.maariv.co.il/news/israel/Article-seed003?from=homepage"><h2>הסוד שחברות הסלולר לא רוצות שתדעו</h2></a></article>';
+      document.querySelector('#a13 a').href = 'https://www.ynet.co.il/news/article/seed001?utm_source=Taboola_internal&tbref=hp';
     }, 1500);
+    // After the first marker is up, so the test sees it removed.
+    setTimeout(() => {
+      window.a14HadMarker = Boolean(document.querySelector('[data-tldr-for="a14"]'));
+      document.querySelector('#a14 a').href = 'https://www.ynet.co.il/news/article/no-comments-here?ref=swapped';
+    }, 2500);
   </script>
 </body>
 </html>

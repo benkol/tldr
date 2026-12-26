@@ -23,21 +23,38 @@ function important(el: HTMLElement, styles: Record<string, string>) {
   for (const [k, v] of Object.entries(styles)) el.style.setProperty(k, v, 'important');
 }
 
-/** The last non-blank text node inside `root`. */
-function lastText(root: Element): Text | null {
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-  let last: Text | null = null;
-  for (let n = walker.nextNode(); n; n = walker.nextNode()) if (n.textContent?.trim()) last = n as Text;
-  return last;
+/** The vertical span that `root`'s clipping ancestors (overflow, line-clamp) leave visible. */
+function visibleSpan(root: Element): { top: number; bottom: number } {
+  let top = -Infinity;
+  let bottom = Infinity;
+  for (let e: Element | null = root; e && e !== document.body && e !== document.documentElement; e = e.parentElement) {
+    if (getComputedStyle(e).overflowY === 'visible') continue;
+    const r = e.getBoundingClientRect();
+    if (!r.width && !r.height) continue; // inline or display: contents, doesn't clip
+    top = Math.max(top, r.top);
+    bottom = Math.min(bottom, r.bottom);
+  }
+  return { top, bottom };
 }
 
-/** Box of the last rendered line of `root`'s text: union of the rects on the lowest line. */
+/**
+ * Box of the last visible line of `root`'s text: union of the rects on the lowest line.
+ * Lines cut off by a line-clamp still have rects, below the box that hides them, so those are skipped.
+ */
 function lastLine(root: Element): DOMRect | null {
-  const node = lastText(root);
-  if (!node) return null;
+  const span = visibleSpan(root);
   const range = document.createRange();
-  range.selectNodeContents(node);
-  const rects = [...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0);
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  let rects: DOMRect[] = [];
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    if (!n.textContent?.trim()) continue;
+    range.selectNodeContents(n);
+    const shown = [...range.getClientRects()].filter((r) => {
+      const middle = r.top + r.height / 2;
+      return r.width > 0 && r.height > 0 && middle > span.top && middle < span.bottom;
+    });
+    if (shown.length) rects = shown;
+  }
   if (!rects.length) return null;
   const bottom = Math.max(...rects.map((r) => r.bottom));
   const line = rects.filter((r) => r.bottom > bottom - 2);

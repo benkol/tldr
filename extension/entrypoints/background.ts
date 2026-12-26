@@ -15,6 +15,10 @@ import type { AuthState, LookupHit, Msg, Provider, Responses, Result } from '../
 
 const API = `${API_BASE}/api/v1`;
 const FILTER_REFRESH_MIN = 15;
+/** While the user is browsing, a filter older than this is refreshed before links are checked. */
+const FILTER_STALE_MS = 3 * 60_000;
+/** How long a posted note is remembered locally; by then the filter has long included it. */
+const LOCAL_HIT_TTL_MS = 24 * 3600_000;
 const BUCKET_TTL_MS = 60_000;
 const TYPES_TTL_MS = 24 * 3600_000;
 
@@ -64,6 +68,8 @@ async function api<T>(path: string, init: { method?: string; body?: unknown } = 
 
 let filter: BloomFilter | null = null;
 let filterLoading: Promise<void> | null = null;
+/** Last refresh attempt, successful or not, so an offline spell doesn't retry on every lookup. */
+let filterTriedAt = 0;
 
 function b64(bytes: Uint8Array): string {
   let s = '';
@@ -85,7 +91,8 @@ async function refreshFilter(force = false): Promise<void> {
       filter = null;
     }
   }
-  const fresh = filterStore && Date.now() - filterStore.fetchedAt < FILTER_REFRESH_MIN * 60_000;
+  const fresh = filterStore && Date.now() - filterStore.fetchedAt < FILTER_STALE_MS;
+  filterTriedAt = fresh && !force ? filterStore.fetchedAt : Date.now();
   if (filter && fresh && !force) return;
   try {
     const res = await fetch(`${API}/filter`, {
@@ -108,13 +115,23 @@ async function refreshFilter(force = false): Promise<void> {
 }
 
 function ensureFilter(): Promise<void> {
-  if (filter) return Promise.resolve();
+  if (filter && Date.now() - filterTriedAt < FILTER_STALE_MS) return Promise.resolve();
   filterLoading ??= refreshFilter().finally(() => (filterLoading = null));
   return filterLoading;
 }
 
-// Hashes the user just commented on; checked alongside the filter until the server rebuilds it.
-const localHits = new Set<string>();
+// Hashes the user just commented on (hash → when); checked alongside the filter until it includes them.
+// Kept in storage because the browser stops this worker, and its memory, after ~30s idle.
+async function getLocalHits(): Promise<Record<string, number>> {
+  const { localHits } = (await browser.storage.local.get('localHits')) as { localHits?: Record<string, number> };
+  return localHits ?? {};
+}
+
+async function addLocalHit(hash: string): Promise<void> {
+  const now = Date.now();
+  const kept = Object.entries(await getLocalHits()).filter(([, at]) => now - at < LOCAL_HIT_TTL_MS);
+  await browser.storage.local.set({ localHits: { ...Object.fromEntries(kept), [hash]: now } });
+}
 
 // ---------- buckets ----------
 
@@ -144,14 +161,14 @@ async function dropBucket(hash: string) {
 }
 
 async function lookup(urls: string[]): Promise<LookupHit[]> {
-  await ensureFilter();
+  const [localHits] = await Promise.all([getLocalHits(), ensureFilter()]);
   const candidates: Array<{ i: number; hash: string }> = [];
   await Promise.all(
     urls.slice(0, 300).map(async (u, i) => {
       const n = normalizeUrl(u);
       if (!n) return;
       const hash = await hashNormalized(n);
-      if (localHits.has(hash) || filter?.has(hash)) candidates.push({ i, hash });
+      if (hash in localHits || filter?.has(hash)) candidates.push({ i, hash });
     }),
   );
   const prefixes = [...new Set(candidates.map((c) => bucketOf(c.hash)))];
@@ -305,8 +322,9 @@ async function handle(msg: Msg, tabId?: number): Promise<unknown> {
       const res = await api<{ hash: string }>('/comments', {
         body: { url: msg.url, title: msg.title, type: msg.commentType, body: msg.body },
       });
-      localHits.add(res.hash);
+      // Bucket first: saving the hit makes open pages look the article up again.
       await dropBucket(res.hash);
+      await addLocalHit(res.hash);
       return { hash: res.hash };
     }
     case 'edit': {
