@@ -3,7 +3,8 @@ import { defineConfig } from 'astro/config';
 export default defineConfig({
   site: 'https://tldr.benkol.com',
   output: 'static',
-  trailingSlash: 'always',
+  // The dev server applies 'always' before the /api proxy below and would 404 every API call, so relax it there.
+  trailingSlash: process.argv.includes('dev') ? 'ignore' : 'always',
   build: { format: 'directory' },
   vite: {
     server: {
