@@ -158,6 +158,26 @@ try {
   await page.waitForTimeout(3000);
   check((await badgeIn('a1')) === 1, 'a 4-minute-old filter is refreshed before links are checked');
 
+  // --- popup: Post stays off until a headline type is picked ---
+  const popup = await context.newPage();
+  // Opened as a tab, the popup would find itself as the active tab, so point it at an article instead.
+  await popup.addInitScript((url) => {
+    chrome.tabs.query = async () => [{ id: -1, url, title: 'כתבה' }];
+  }, `${FIX}/news/article/popup${Date.now()}`);
+  await popup.goto(`chrome-extension://${extId}/popup.html`);
+  const postBtn = popup.locator('form button[type=submit]');
+  await postBtn.waitFor();
+  check(await postBtn.isDisabled(), 'Post is disabled when the popup opens');
+  await popup.locator('form textarea').fill('הערה מהחלון.');
+  check(await postBtn.isDisabled(), 'Post stays disabled with text but no headline type');
+  await popup.screenshot({ path: path.join(os.tmpdir(), 'tldr-e2e-popup.png') });
+  await popup.locator('.type-opt').first().click();
+  check(await postBtn.isEnabled(), 'picking a headline type enables Post');
+  await postBtn.click();
+  await popup.locator('form').waitFor({ state: 'detached' });
+  check((await popup.locator('.tl-body').textContent()) === 'הערה מהחלון.', 'note posted from the popup');
+  await popup.close();
+
   const signIn = await send({ type: 'signIn', provider: 'dev', devUser: `e2e-${Date.now()}` });
   check(signIn.ok && signIn.data.signedIn, `dev sign-in through identity.launchWebAuthFlow${signIn.ok ? '' : ` (${signIn.error})`}`);
   const nick = `e2e_${Date.now() % 100000}`;

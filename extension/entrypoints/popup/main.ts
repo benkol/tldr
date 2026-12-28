@@ -64,6 +64,10 @@ function composeForm(existing: ViewerComment | null, onDone: () => void): HTMLEl
   updateCounter();
   const status = el('p', { class: 'muted', role: 'status', style: { margin: '6px 0 0' } });
   const submit = el('button', { class: 'primary', type: 'submit' }, existing ? t(lang, 'save') : t(lang, 'submit'));
+  let sending = false;
+  const updateSubmit = () => (submit.disabled = sending || !options.some((o) => o.input.checked));
+  options.forEach((o) => o.input.addEventListener('change', updateSubmit));
+  updateSubmit();
 
   const form = el(
     'form',
@@ -88,11 +92,13 @@ function composeForm(existing: ViewerComment | null, onDone: () => void): HTMLEl
     const type = (form.querySelector<HTMLInputElement>('input[type=radio]:checked'))?.value;
     const body = textarea.value.trim();
     if (!type || body.length < 2 || !page) return;
-    submit.disabled = true;
+    sending = true;
+    updateSubmit();
     const res = existing
       ? await send({ type: 'edit', id: existing.id, commentType: type, body, url: page.url })
       : await send({ type: 'post', url: page.url, title: page.title, commentType: type, body });
-    submit.disabled = false;
+    sending = false;
+    updateSubmit();
     if (!res.ok) {
       status.className = 'error';
       status.textContent = res.error === 'already_commented' ? t(lang, 'alreadyCommented') : errorText(lang, res.error);

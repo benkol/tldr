@@ -60,7 +60,7 @@ textarea:focus, input:focus, select:focus { outline: 2px solid var(--tl-focus); 
 .counter { font-size: 12px; color: var(--tl-muted); }
 
 .primary { background: var(--tl-bronze-dark); color: #fff; border: 0; border-radius: 8px; padding: 8px 16px; font: inherit; font-weight: 600; cursor: pointer; }
-.primary:hover { background: var(--tl-bronze); }
+.primary:not([disabled]):hover { background: var(--tl-bronze); }
 .primary[disabled] { opacity: .5; cursor: default; }
 .secondary { background: var(--tl-surface); color: var(--tl-ink); border: 1px solid var(--tl-line); border-radius: 8px; padding: 7px 14px; font: inherit; cursor: pointer; }
 .secondary:hover { border-color: var(--tl-bronze); }
