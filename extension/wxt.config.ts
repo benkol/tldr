@@ -10,7 +10,7 @@ export default defineConfig({
     short_name: '__MSG_extShortName__',
     description: '__MSG_extDescription__',
     default_locale: 'he',
-    version: '2.0.1',
+    version: '2.0.2',
     permissions: ['storage', 'alarms', 'identity', 'activeTab'],
     host_permissions: [`${API_BASE}/*`],
     icons: { 16: 'icons/16.png', 32: 'icons/32.png', 48: 'icons/48.png', 128: 'icons/128.png' },
