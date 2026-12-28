@@ -10,8 +10,8 @@ export interface CommentType {
 }
 
 export const DEFAULT_COMMENT_TYPES: CommentType[] = [
-  { code: 'clickbait', label_he: 'קליקבייט', label_en: 'Clickbait', color: '#b4533f', sort: 1 },
-  { code: 'misleading', label_he: 'מטעה', label_en: 'Misleading', color: '#b7862b', sort: 2 },
+  { code: 'clickbait', label_he: 'קליקבייט', label_en: 'Clickbait', color: '#8a6a42', sort: 1 },
+  { code: 'misleading', label_he: 'מטעה', label_en: 'Misleading', color: '#b3261e', sort: 2 },
 ];
 
 /** Public, cacheable view of a comment (no viewer-specific data). */

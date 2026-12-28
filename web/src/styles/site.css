@@ -7,8 +7,9 @@
   --ink: #1d1a16;
   --muted: #6b6258;
   --line: #e4dccf;
-  --clickbait: #b4533f;
-  --misleading: #b7862b;
+  --clickbait: #8a6a42;
+  --misleading: #b3261e;
+  --error: #b4533f;
   --focus: #2f6fd6;
   --radius: 12px;
   --font: "Heebo", "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
@@ -24,8 +25,9 @@
     --ink: #efe9e0;
     --muted: #a89e91;
     --line: #36312a;
-    --clickbait: #e07a64;
-    --misleading: #d9a94a;
+    --clickbait: #a37b4a;
+    --misleading: #d9483d;
+    --error: #e07a64;
     --focus: #7aa7ff;
     color-scheme: dark;
   }
@@ -231,7 +233,7 @@ input[type="text"], textarea, select { font: inherit; color: var(--ink); backgro
 textarea { min-height: 80px; resize: vertical; }
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .row .grow { flex: 1; min-width: 160px; }
-.error { color: var(--clickbait); }
+.error { color: var(--error); }
 /* Field and its button as one control: icon · input · button. */
 .joined { display: flex; align-items: center; gap: 8px; padding: 4px; padding-inline-start: 12px; max-width: 460px;
   background: var(--bg); border: 1px solid var(--line); border-radius: 12px; transition: border-color .15s, box-shadow .15s; }

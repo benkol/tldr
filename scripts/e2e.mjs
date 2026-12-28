@@ -75,6 +75,15 @@ try {
   const badgeLabel = await marker('a1').locator('.badge').getAttribute('aria-label');
   check(/2/.test(badgeLabel ?? '') && !(await marker('a1').locator('.badge').textContent())?.trim(), `badge is just the icon, count in its label ("${badgeLabel}")`);
 
+  // --- icon colour: the top note's type (a1 has both types, clickbait on top; a2 is misleading) ---
+  const iconColor = (id) => marker(id).locator('.badge stop').first().getAttribute('stop-color');
+  check((await iconColor('a1')) === '#a5814f', 'icon is bronze when the top note says clickbait');
+  check((await iconColor('a2')) === '#d93a2f', 'icon is red when the top note says misleading');
+  const mislabel = await marker('a2').locator('.badge').getAttribute('title');
+  check(/^(Misleading|מטעה) · /.test(mislabel ?? ''), `hover text names the type ("${mislabel}")`);
+  const both = await marker('a1').locator('.badge').getAttribute('title');
+  check(/^(Clickbait, Misleading|קליקבייט, מטעה) · /.test(both ?? ''), `hover text names both types, top one first ("${both}")`);
+
   // --- markers float: no space in the headline, at the end of its last line, never clipped ---
   check((await page.locator('#a1 a [data-tldr]').count()) === 0, 'marker is not inside the link (takes no space)');
   const geo = await page.evaluate(() => {

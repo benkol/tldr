@@ -7,6 +7,7 @@ import {
   sameSite,
   sortComments,
   t,
+  typeLabel,
   type CommentType,
   type Lang,
   type PublicComment,
@@ -35,6 +36,7 @@ const SHADOW_CSS = `
 .badge:focus-visible { outline: 2px solid var(--tl-focus); outline-offset: 2px; }
 .strip { display: block; margin-top: 4px; padding: 4px 8px; border-inline-start: 3px solid var(--tl-bronze);
   background: var(--tl-surface); color: var(--tl-ink); font: 13px/1.45 var(--tl-font); cursor: pointer; border-radius: 4px; text-align: start; }
+.strip.misleading { border-inline-start-color: var(--tl-misleading); }
 .strip b { font-weight: 600; }
 .strip .more { color: var(--tl-muted); white-space: nowrap; }
 .pop { position: fixed; z-index: 2147483647; width: min(360px, calc(100vw - 16px)); max-height: min(420px, 70vh); overflow: auto;
@@ -250,9 +252,13 @@ class Scanner {
     if (!comments.length) return;
     const { lang } = this.ctx;
     const mode = this.ctx.settings.mode;
+    // The highest-scored note, which the popover lists first, decides the colour.
+    const top = comments[0]!;
+    const typeNames = [...new Set(comments.map((c) => c.type))].map((code) => typeLabel(lang, code, this.ctx.types));
+    const label = `${typeNames.join(', ')} · ${commentsLabel(lang, comments.length)}`;
 
     if (mode === 'tooltip') {
-      a.style.setProperty('text-decoration', 'underline dotted #8a6a42', 'important');
+      a.style.setProperty('text-decoration', `underline dotted ${top.type === 'misleading' ? '#b3261e' : '#8a6a42'}`, 'important');
       if (!a.dataset.tldrHover) {
         a.dataset.tldrHover = '1';
         a.addEventListener('mouseenter', () => {
@@ -267,14 +273,13 @@ class Scanner {
     const host = el('span', { [HOST_ATTR]: '' });
     const root = host.attachShadow({ mode: SHADOW_MODE });
     root.append(el('style', null, SHADOW_CSS));
-    const top = comments[0]!;
 
     let trigger: HTMLElement;
     if (mode === 'inline') {
       host.style.display = 'block';
       trigger = el(
         'span',
-        { class: 'strip', role: 'button', tabindex: '0', dir: dirOf(lang), 'aria-label': commentsLabel(lang, comments.length) },
+        { class: `strip ${top.type}`, role: 'button', tabindex: '0', dir: dirOf(lang), 'aria-label': label },
         el('b', null, t(lang, 'appName'), ': '),
         el('span', { dir: 'auto' }, top.body),
         comments.length > 1 ? el('span', { class: 'more' }, ' · ', t(lang, 'showMore', { n: comments.length - 1 })) : null,
@@ -282,9 +287,9 @@ class Scanner {
     } else {
       trigger = el(
         'span',
-        { class: 'badge', role: 'button', tabindex: '0', title: commentsLabel(lang, comments.length), 'aria-label': `${t(lang, 'appName')}: ${commentsLabel(lang, comments.length)}` },
+        { class: 'badge', role: 'button', tabindex: '0', title: label, 'aria-label': `${t(lang, 'appName')}: ${label}` },
       );
-      trigger.insertAdjacentHTML('beforeend', logoSvg(18));
+      trigger.insertAdjacentHTML('beforeend', logoSvg(18, top.type));
     }
     root.append(trigger);
 
