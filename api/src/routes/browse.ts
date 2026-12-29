@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { mainSite } from '@tldr/shared';
 import type { CommentFacets, CommentPage, CommentSort, UserComment } from '@tldr/shared';
 import type { AppEnv } from '../env';
 import { COMMENT_SELECT, cached, toPublic, type CommentJoinRow } from '../services';
@@ -54,7 +55,8 @@ browseRoutes.get('/comments', (c) => {
   };
 
   filter('type', /^[a-z_-]{1,40}$/, 'c.type = ?');
-  filter('site', /^[^\s/]{1,253}$/, 'a.domain = ?', (v) => v.toLowerCase());
+  // The site itself or any of its subdomains.
+  filter('site', /^[^\s/]{1,253}$/, `instr('.' || a.domain || '/', '.' || ? || '/') > 0`, (v) => v.toLowerCase());
   filter('lang', /^[a-z]{2,3}$/, 'a.lang = ?');
   filter('from', /^\d{1,15}$/, 'c.created_at >= ?', Number);
   filter('to', /^\d{1,15}$/, 'c.created_at < ?', Number);
@@ -120,9 +122,14 @@ browseRoutes.get('/comments/facets', (c) =>
     const by = (column: 'domain' | 'lang') =>
       c.env.DB.prepare(
         `SELECT a.${column} AS value, COUNT(*) AS count FROM comments c JOIN articles a ON a.id = c.article_id
-          WHERE c.status = 'visible' AND a.${column} IS NOT NULL GROUP BY a.${column} ORDER BY count DESC, value LIMIT 300`,
+          WHERE c.status = 'visible' AND a.${column} IS NOT NULL GROUP BY a.${column} ORDER BY count DESC, value LIMIT 2000`,
       ).all<{ value: string; count: number }>();
     const [sites, langs] = await Promise.all([by('domain'), by('lang')]);
-    return { sites: sites.results, langs: langs.results };
+    // Subdomains count toward their main site.
+    const totals = new Map<string, number>();
+    for (const { value, count } of sites.results) totals.set(mainSite(value), (totals.get(mainSite(value)) ?? 0) + count);
+    const grouped = [...totals].map(([value, count]) => ({ value, count }));
+    grouped.sort((a, b) => b.count - a.count || (a.value < b.value ? -1 : 1));
+    return { sites: grouped.slice(0, 300), langs: langs.results };
   }),
 );

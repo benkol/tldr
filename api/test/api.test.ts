@@ -394,6 +394,20 @@ describe('comments', () => {
     expect(facets.data.langs.find((l: any) => l.value === 'he').count).toBeGreaterThanOrEqual(28);
   });
 
+  it('groups subdomains under the main site', async () => {
+    for (const host of ['www.themarker.com', 'finance.themarker.com', 'notthemarker.com', 'themarker.com.evil.net']) {
+      await json('/comments', { device: device(), body: { url: `https://${host}/a`, type: 'clickbait', body: 'AI' } });
+    }
+    const domains = async (site: string) =>
+      (await json(`/comments?site=${site}`)).data.comments.map((c: any) => c.article.domain).sort();
+    expect(await domains('themarker.com')).toEqual(['finance.themarker.com', 'themarker.com']);
+    expect(await domains('finance.themarker.com')).toEqual(['finance.themarker.com']);
+    await caches.default.delete(new Request(`${ORIGIN}/api/v1/comments/facets`));
+    const { sites } = (await json('/comments/facets')).data;
+    expect(sites).toContainEqual({ value: 'themarker.com', count: 2 });
+    expect(sites.some((s: any) => s.value === 'finance.themarker.com')).toBe(false);
+  });
+
   it('fills in the language of older articles', async () => {
     await E.DB.prepare(
       `INSERT INTO articles (url_hash, normalized_url, domain, country, title, created_at) VALUES ('old1', 'ynet.co.il/old1', 'ynet.co.il', 'IL', NULL, 1)`,
