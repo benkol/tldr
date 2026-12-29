@@ -73,6 +73,24 @@ export interface UserComment extends ViewerComment {
   status: 'visible' | 'hidden' | 'deleted';
 }
 
+/** new/old: by date. top/low: by score. */
+export type CommentSort = 'new' | 'old' | 'top' | 'low';
+
+/** GET /comments */
+export interface CommentPage {
+  /** Matching comments in all pages; null on pages after the first. */
+  total: number | null;
+  /** Pass back as `cursor` for the next page; null on the last page. */
+  next: string | null;
+  comments: UserComment[];
+}
+
+/** GET /comments/facets */
+export interface CommentFacets {
+  sites: Array<{ value: string; count: number }>;
+  langs: Array<{ value: string; count: number }>;
+}
+
 export type ReportReason = 'spam' | 'abuse' | 'wrong' | 'other';
 export const REPORT_REASONS: ReportReason[] = ['spam', 'abuse', 'wrong', 'other'];
 

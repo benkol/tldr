@@ -3,10 +3,11 @@ import type { AppEnv, Env } from './env';
 import { identify } from './identity';
 import { adminRoutes } from './routes/admin';
 import { authRoutes } from './routes/auth';
+import { browseRoutes } from './routes/browse';
 import { commentRoutes } from './routes/comments';
 import { meRoutes } from './routes/me';
 import { publicRoutes } from './routes/public';
-import { rebuildFilterIfDirty } from './services';
+import { fillArticleLangs, rebuildFilterIfDirty } from './services';
 import { ApiError } from './util';
 
 export const app = new Hono<AppEnv>().basePath('/api/v1');
@@ -29,6 +30,7 @@ app.use('*', async (c, next) => {
 app.use('*', identify);
 
 app.route('/', publicRoutes);
+app.route('/', browseRoutes);
 app.route('/', commentRoutes);
 app.route('/', meRoutes);
 app.route('/', authRoutes);
@@ -46,6 +48,7 @@ export default {
     ctx.waitUntil(
       Promise.all([
         rebuildFilterIfDirty(env),
+        fillArticleLangs(env),
         env.DB.prepare('DELETE FROM sessions WHERE expires_at < ?').bind(Date.now()).run(),
         env.DB.prepare('DELETE FROM email_logins WHERE created_at < ?').bind(Date.now() - 24 * 60 * 60 * 1000).run(),
       ]),

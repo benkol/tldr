@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import type { Context } from 'hono';
-import { MAX_BODY, MIN_BODY, REPORT_REASONS, countryForHost, hashNormalized, hostOf, normalizeUrl } from '@tldr/shared';
+import { MAX_BODY, MIN_BODY, REPORT_REASONS, articleLang, countryForHost, hashNormalized, hostOf, normalizeUrl } from '@tldr/shared';
 import type { ReportReason, ViewerComment } from '@tldr/shared';
 import type { AppEnv, CommentRow } from '../env';
 import { getDevice, isOwner, requireUser } from '../identity';
@@ -79,9 +79,11 @@ commentRoutes.post('/comments', async (c) => {
 
   await c.env.DB.batch([
     c.env.DB.prepare(
-      `INSERT OR IGNORE INTO articles (url_hash, normalized_url, domain, country, title, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
-    ).bind(hash, normalized, domain, countryForHost(domain), title, t),
-    c.env.DB.prepare('UPDATE articles SET title = COALESCE(title, ?) WHERE url_hash = ?').bind(title, hash),
+      `INSERT OR IGNORE INTO articles (url_hash, normalized_url, domain, country, title, lang, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    ).bind(hash, normalized, domain, countryForHost(domain), title, articleLang(normalized, title), t),
+    // First comment came without a headline: take it, and the language it shows, from this one.
+    c.env.DB.prepare('UPDATE articles SET title = ?1, lang = ?2 WHERE url_hash = ?3 AND title IS NULL AND ?1 IS NOT NULL')
+      .bind(title, articleLang(normalized, title), hash),
   ]);
   const article = await c.env.DB.prepare('SELECT id FROM articles WHERE url_hash = ?').bind(hash).first<{ id: number }>();
   if (!article) throw new ApiError(500, 'article_insert_failed');

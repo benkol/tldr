@@ -3,7 +3,7 @@ import { env, exports as workerExports } from 'cloudflare:workers';
 const exports = workerExports as unknown as { default: { fetch(req: Request): Promise<Response> } };
 import { BloomFilter, hashNormalized, normalizeUrl } from '@tldr/shared';
 import type { ArticlePayload, BucketPayload } from '@tldr/shared';
-import { rebuildFilterIfDirty } from '../src/services';
+import { fillArticleLangs, rebuildFilterIfDirty } from '../src/services';
 import type { Env } from '../src/env';
 
 const E = env as unknown as Env;
@@ -330,5 +330,76 @@ describe('comments', () => {
     expect(evil.headers.get('Location')).toBe('/account/');
     const badExt = await call('/auth/dev/start?client=ext&redirect=https://evil.com/');
     expect(badExt.status).toBe(400);
+  });
+
+  it('lists all comments with filters, search, sorting and paging', async () => {
+    const tag = 'browsetest';
+    const site = 'https://www.globes.co.il/news/';
+    const list = async (qs: string) => {
+      const res = await json(`/comments?${qs}`);
+      expect(res.status).toBe(200);
+      return res.data as { total: number | null; next: string | null; comments: any[] };
+    };
+    const ids: string[] = [];
+    for (let i = 0; i < 30; i++) {
+      const { data } = await json('/comments', {
+        device: device(),
+        body: { url: `${site}${i}`, title: `למה מפטרים מתכנתים? ${tag}`, type: i % 2 ? 'misleading' : 'clickbait', body: i === 3 ? '100% AI_x' : 'AI' },
+      });
+      ids.push(data.comment.id);
+      // Known dates and scores, with ties, so the order is checkable.
+      await E.DB.prepare('UPDATE comments SET created_at = ?, score = ? WHERE id = ?').bind(1000 + i, i % 5, data.comment.id).run();
+    }
+    await json('/comments', { device: device(), body: { url: 'https://www.ynetnews.com/x', title: `Why fire programmers ${tag}`, type: 'clickbait', body: 'AI' } });
+
+    // Every sort pages through everything exactly once, in order
+    const score = (c: any) => c.score as number;
+    const at = (c: any) => c.createdAt as number;
+    const order: Record<string, (a: any, b: any) => number> = {
+      new: (a, b) => at(b) - at(a),
+      old: (a, b) => at(a) - at(b),
+      top: (a, b) => score(b) - score(a) || at(b) - at(a),
+      low: (a, b) => score(a) - score(b) || at(b) - at(a),
+    };
+    for (const sort of Object.keys(order)) {
+      const one = await list(`site=globes.co.il&sort=${sort}`);
+      expect([one.total, one.comments.length]).toEqual([30, 25]);
+      const two = await list(`site=globes.co.il&sort=${sort}&cursor=${one.next}`);
+      expect([two.total, two.next, two.comments.length]).toEqual([null, null, 5]);
+      const got = [...one.comments, ...two.comments];
+      expect(new Set(got.map((c) => c.id)).size).toBe(30);
+      expect(got).toEqual([...got].sort(order[sort]));
+    }
+
+    // Language comes from the article, not the comment ("AI" is on both)
+    expect((await list(`q=${tag}&lang=he`)).total).toBe(30);
+    expect((await list(`q=${tag}&lang=en`)).comments.map((c) => c.article.domain)).toEqual(['ynetnews.com']);
+
+    expect((await list(`q=${tag}&type=misleading`)).total).toBe(15);
+    expect((await list(`site=globes.co.il&from=1010&to=1020`)).total).toBe(10);
+    expect((await list(`site=globes.co.il&min=4`)).total).toBe(6);
+    // Words match in any order across comment and headline; % and _ are ordinary characters
+    expect((await list(`q=${encodeURIComponent('ai_X BROWSETEST מתכנתים')}`)).total).toBe(1);
+    expect((await list(`q=${encodeURIComponent(`${tag} %`)}`)).total).toBe(1);
+
+    for (const bad of ['sort=x', 'cursor=1', 'min=abc', 'from=yesterday', 'lang=HE']) expect((await call(`/comments?${bad}`)).status).toBe(400);
+
+    // Hidden and deleted comments never show
+    await E.DB.prepare(`UPDATE comments SET status = 'hidden' WHERE id = ?`).bind(ids[0]).run();
+    await E.DB.prepare(`UPDATE comments SET status = 'deleted' WHERE id = ?`).bind(ids[1]).run();
+    expect((await list(`site=globes.co.il&min=0`)).total).toBe(28);
+
+    const facets = await json('/comments/facets');
+    expect(facets.data.sites).toContainEqual({ value: 'globes.co.il', count: 28 });
+    expect(facets.data.langs.find((l: any) => l.value === 'he').count).toBeGreaterThanOrEqual(28);
+  });
+
+  it('fills in the language of older articles', async () => {
+    await E.DB.prepare(
+      `INSERT INTO articles (url_hash, normalized_url, domain, country, title, created_at) VALUES ('old1', 'ynet.co.il/old1', 'ynet.co.il', 'IL', NULL, 1)`,
+    ).run();
+    expect(await fillArticleLangs(E)).toBe(1);
+    expect(await E.DB.prepare(`SELECT lang FROM articles WHERE url_hash = 'old1'`).first('lang')).toBe('he');
+    expect(await fillArticleLangs(E)).toBe(0);
   });
 });

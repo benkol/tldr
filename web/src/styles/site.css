@@ -34,6 +34,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 var(--font); }
 a { color: var(--bronze-dark); text-underline-offset: 3px; }
@@ -217,6 +218,25 @@ p { margin: 0 0 12px; }
 .comment .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
 .score { font-variant-numeric: tabular-nums; }
 
+/* all comments */
+.filters { display: grid; gap: 12px; margin: 20px 0 16px; }
+.filters .joined { max-width: none; background: var(--surface); padding-block: 2px; }
+.filter-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+@media (max-width: 480px) { .filter-grid { grid-template-columns: 1fr 1fr; } .filter-grid > * { min-width: 0; } }
+.field { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+.field select, .field input { font-size: 15px; min-height: 42px; }
+.filters summary { cursor: pointer; width: fit-content; padding: 4px 0; font-size: 14px; font-weight: 600; color: var(--bronze-dark); }
+.filters details[open] summary { margin-bottom: 8px; }
+.results-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-height: 32px; margin-bottom: 10px; font-size: 14px; }
+.results-bar .count { margin-inline-end: auto; color: var(--muted); }
+.browse .article { font-size: 14px; margin-bottom: 4px; }
+.browse .body { font-size: 17px; font-weight: 500; margin: 0 0 4px; }
+/* A comment in another language than the page ("AI" under a Hebrew headline) stays on the headline's side. */
+:root[dir="rtl"] .browse .body { text-align: right; }
+:root[dir="ltr"] .browse .body { text-align: left; }
+#results[aria-busy="true"] { opacity: .55; transition: opacity .15s .15s; }
+.load-more { display: flex; justify-content: center; margin-top: 16px; }
+
 /* leaderboard */
 .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 16px 0; }
 .tab { padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; font: inherit; font-size: 14px; }
@@ -229,7 +249,7 @@ td.num, th.num { text-align: end; font-variant-numeric: tabular-nums; }
 tr:last-child td { border-bottom: 0; }
 
 /* forms */
-input[type="text"], textarea, select { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; width: 100%; }
+input:is([type="text"], [type="date"], [type="number"]), textarea, select { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; width: 100%; }
 textarea { min-height: 80px; resize: vertical; }
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .row .grow { flex: 1; min-width: 160px; }

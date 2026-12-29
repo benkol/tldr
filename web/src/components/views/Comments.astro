@@ -1,0 +1,52 @@
+---
+import Base from '../../layouts/Base.astro';
+import { t, type Lang } from '../../i18n';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const sorts = ['new', 'old', 'top', 'low'] as const;
+const dates = ['all', '1', '7', '30', 'custom'] as const;
+---
+<Base lang={lang} title={t(lang, 'navComments')} description={t(lang, 'browseLead')}>
+  <h1>{t(lang, 'navComments')}</h1>
+  <p class="lead">{t(lang, 'browseLead')}</p>
+  <form id="filters" class="filters" role="search" autocomplete="off">
+    <div class="joined" id="search">
+      <input name="q" type="search" maxlength="100" dir="auto" placeholder={t(lang, 'searchComments')} aria-label={t(lang, 'searchComments')} />
+    </div>
+    <div class="filter-grid">
+      <label class="field">{t(lang, 'sortBy')}
+        <select name="sort">{sorts.map((s) => <option value={s}>{t(lang, `sort_${s}`)}</option>)}</select>
+      </label>
+      <label class="field">{t(lang, 'chooseType')}
+        <select name="type"><option value="">{t(lang, 'allTypes')}</option></select>
+      </label>
+      <label class="field">{t(lang, 'site')}
+        <select name="site"><option value="">{t(lang, 'allSites')}</option></select>
+      </label>
+    </div>
+    <details id="more">
+      <summary>{t(lang, 'moreFilters')}</summary>
+      <div class="filter-grid">
+        <label class="field">{t(lang, 'articleLanguage')}
+          <select name="lang"><option value="">{t(lang, 'allLanguages')}</option></select>
+        </label>
+        <label class="field">{t(lang, 'minVotes')}
+          <input name="min" type="number" step="1" inputmode="numeric" />
+        </label>
+        <label class="field">{t(lang, 'dates')}
+          <select name="dates">{dates.map((d) => <option value={d}>{t(lang, `dates_${d}`)}</option>)}</select>
+        </label>
+        <label class="field" data-custom hidden>{t(lang, 'dateFrom')}<input name="from" type="date" /></label>
+        <label class="field" data-custom hidden>{t(lang, 'dateTo')}<input name="to" type="date" /></label>
+      </div>
+    </details>
+  </form>
+  <div class="results-bar">
+    <span class="count" id="count" role="status"></span>
+    <button class="btn btn-secondary btn-small" type="button" id="clear" hidden>{t(lang, 'clearFilters')}</button>
+    <button class="btn btn-secondary btn-small" type="button" id="copy">{t(lang, 'copyLink')}</button>
+  </div>
+  <div id="results" class="browse"><p class="muted">{t(lang, 'loading')}</p></div>
+  <script>import '../../scripts/comments.ts';</script>
+</Base>

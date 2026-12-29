@@ -1,5 +1,4 @@
 import { Hono } from 'hono';
-import type { Context } from 'hono';
 import { GLOBAL_BOARD, sortComments } from '@tldr/shared';
 import type { ArticlePayload, LeaderboardRow, UserComment, ViewerComment } from '@tldr/shared';
 import type { AppEnv } from '../env';
@@ -10,6 +9,7 @@ import {
   FILTER_KEY,
   bucketCacheKey,
   buildBucket,
+  cached,
   rebuildFilter,
   toPublic,
   type CommentJoinRow,
@@ -17,18 +17,6 @@ import {
 import { ApiError } from '../util';
 
 export const publicRoutes = new Hono<AppEnv>();
-
-/** Serve from the edge cache, or build and store. Only for responses that are identical for everyone. */
-async function cached(c: Context<AppEnv>, key: Request, ttl: number, build: () => Promise<unknown>) {
-  const cache = caches.default;
-  const hit = await cache.match(key).catch(() => undefined);
-  if (hit) return hit;
-  const res = new Response(JSON.stringify(await build()), {
-    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': `public, max-age=${ttl}` },
-  });
-  c.executionCtx.waitUntil(cache.put(key, res.clone()).catch(() => undefined));
-  return res;
-}
 
 publicRoutes.get('/comment-types', (c) =>
   cached(c, new Request(new URL('/api/v1/comment-types', c.req.url)), 3600, async () => {

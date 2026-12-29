@@ -1,6 +1,7 @@
-import { BloomFilter, BUCKET_PREFIX_LEN, GLOBAL_BOARD, sortComments, toHex } from '@tldr/shared';
+import type { Context } from 'hono';
+import { articleLang, BloomFilter, BUCKET_PREFIX_LEN, GLOBAL_BOARD, sortComments, toHex } from '@tldr/shared';
 import type { BucketPayload, PublicComment } from '@tldr/shared';
-import type { Env } from './env';
+import type { AppEnv, Env } from './env';
 
 // ---------- DTOs ----------
 
@@ -28,6 +29,32 @@ export function toPublic(r: CommentJoinRow): PublicComment {
     createdAt: r.created_at,
     author: r.nickname ?? null,
   };
+}
+
+// ---------- Edge cache ----------
+
+/** Serve from the edge cache, or build and store. Only for responses that are identical for everyone. */
+export async function cached(c: Context<AppEnv>, key: Request, ttl: number, build: () => Promise<unknown>) {
+  const cache = caches.default;
+  const hit = await cache.match(key).catch(() => undefined);
+  if (hit) return hit;
+  const res = new Response(JSON.stringify(await build()), {
+    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': `public, max-age=${ttl}` },
+  });
+  c.executionCtx.waitUntil(cache.put(key, res.clone()).catch(() => undefined));
+  return res;
+}
+
+// ---------- Article language ----------
+
+/** Work out the language of articles saved before it was recorded. */
+export async function fillArticleLangs(env: Env): Promise<number> {
+  const { results } = await env.DB.prepare('SELECT id, normalized_url, title FROM articles WHERE lang IS NULL LIMIT 500')
+    .all<{ id: number; normalized_url: string; title: string | null }>();
+  if (!results.length) return 0;
+  const update = env.DB.prepare('UPDATE articles SET lang = ? WHERE id = ?');
+  await env.DB.batch(results.map((a) => update.bind(articleLang(a.normalized_url, a.title), a.id)));
+  return results.length;
 }
 
 // ---------- Buckets (k-anonymous, edge-cached lookups) ----------
