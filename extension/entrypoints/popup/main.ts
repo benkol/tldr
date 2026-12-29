@@ -1,7 +1,7 @@
 import { browser } from '#imports';
 import { MAX_BODY, commentsLabel, dirOf, t, typeLabel, type CommentType, type Lang, type ViewerComment } from '@tldr/shared';
 import { clear, el } from '@tldr/shared/dom';
-import { getSettings, isDisabled, langOf, openAccount, saveSettings, send, siteUrl } from '../../lib/client';
+import { SITE_BASE, getSettings, isDisabled, langOf, openAccount, saveSettings, send, siteUrl } from '../../lib/client';
 import type { AuthState, PageInfo, Settings } from '../../lib/messages';
 import { COMMENT_CSS, logoSvg } from '../../lib/styles';
 import { errorText, renderList } from '../../lib/ui';
@@ -19,6 +19,7 @@ let tabHost = '';
 async function pageInfo(): Promise<PageInfo | null> {
   const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
   if (!tab?.id || !tab.url || !/^https?:/.test(tab.url)) return null;
+  if (new URL(tab.url).origin === new URL(SITE_BASE).origin) return null; // our own website
   tabHost = new URL(tab.url).hostname;
   try {
     return (await browser.tabs.sendMessage(tab.id, { type: 'getPageInfo' })) as PageInfo;

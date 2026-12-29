@@ -40,7 +40,8 @@ const nav = [
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700&display=swap" rel="stylesheet" />
   </head>
-  <body>
+  {/* data-tldr: the extension skips links inside its own markup, so it adds no icons on this site. */}
+  <body data-tldr>
     <header class="site-header">
       <div class="container">
         <a class="brand" href={href(lang, '/')}>

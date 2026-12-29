@@ -224,6 +224,25 @@ try {
   const verified = await send({ type: 'emailVerify', code });
   check(verified.ok && verified.data.signedIn, `email code signs the extension in${verified.ok ? '' : ` (${verified.error})`}`);
 
+  // --- off on the TL;DR website: by the extension's own check, and by the page's data-tldr for older versions ---
+  const markers = '[data-tldr]:not(body):not([data-tldr="layer"])';
+  const site = await context.newPage();
+  await site.addInitScript(() => addEventListener('DOMContentLoaded', () => document.body.removeAttribute('data-tldr')));
+  await site.goto(`${API}/comments/`);
+  await site.waitForSelector('.comment .article a');
+  await site.waitForTimeout(2000);
+  check((await site.locator(markers).count()) === 0, 'no badges on the TL;DR website');
+  await site.close();
+  const marked = await context.newPage();
+  await marked.route('**/home.html', async (route) => {
+    const html = await readFile(path.join(root, 'scripts', 'fixtures', 'home.html'), 'utf8');
+    await route.fulfill({ contentType: 'text/html; charset=utf-8', body: html.replace('<body', '<body data-tldr') });
+  });
+  await marked.goto(`${FIX}/home.html`);
+  await marked.waitForTimeout(2000);
+  check((await marked.locator('body[data-tldr] a').count()) > 0 && (await marked.locator(markers).count()) === 0, 'no badges on a page marked data-tldr');
+  await marked.close();
+
   // --- settings: English + inline strip ---
   await ext.evaluate(async () => {
     const { settings } = await chrome.storage.local.get('settings');

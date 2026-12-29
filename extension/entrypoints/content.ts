@@ -14,7 +14,7 @@ import {
   type ViewerComment,
 } from '@tldr/shared';
 import { el } from '@tldr/shared/dom';
-import { IS_DEV, getSettings, isDisabled, langOf, send } from '../lib/client';
+import { IS_DEV, SITE_BASE, getSettings, isDisabled, langOf, send } from '../lib/client';
 import type { PageInfo, Settings } from '../lib/messages';
 import { COMMENT_CSS, TOKENS, TOKENS_DARK, logoSvg } from '../lib/styles';
 import { MarkerLayer } from '../lib/markers';
@@ -59,6 +59,9 @@ export default defineContentScript({
   matches: ['<all_urls>'],
   runAt: 'document_idle',
   async main() {
+    // Our own website already shows the notes.
+    if (location.origin === new URL(SITE_BASE).origin) return;
+
     // Popup asks the page which article it is.
     browser.runtime.onMessage.addListener((msg: { type?: string }, _sender, sendResponse: (r: PageInfo) => void) => {
       if (msg?.type === 'getPageInfo') {
