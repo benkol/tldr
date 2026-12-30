@@ -46,6 +46,7 @@ export function commentMeta(c: UserComment, types: CommentType[], extra: Array<N
     'div',
     { class: 'meta' },
     el('span', { class: `chip ${c.type}`, style: color ? { background: color } : undefined }, typeLabel(L, c.type, types)),
+    c.aiGenerated ? el('span', { class: 'chip', title: t(L, 'aiGeneratedHint') }, t(L, 'aiGenerated')) : null,
     el('span', { class: 'score', title: `▲ ${c.up} ▼ ${c.down}` }, `${t(L, 'score')}: ${c.score}`),
     el('span', null, '·'),
     el('time', { datetime: new Date(c.createdAt).toISOString() }, timeAgo(c.createdAt, L)),

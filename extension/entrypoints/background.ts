@@ -11,6 +11,10 @@ import {
   type Me,
 } from '@tldr/shared';
 import { API_BASE, openAccount } from '../lib/client';
+import { fetchArticle } from '../lib/ai/fetch-article';
+import { addPractice, mergePractice } from '../lib/ai/practice';
+import { getAiSettings } from '../lib/ai/storage';
+import { AiError } from '../lib/ai/types';
 import type { AuthState, LookupHit, Msg, Provider, Responses, Result } from '../lib/messages';
 
 const API = `${API_BASE}/api/v1`;
@@ -178,6 +182,20 @@ async function lookup(urls: string[]): Promise<LookupHit[]> {
     const comments = buckets.get(bucketOf(c.hash))?.articles[c.hash];
     if (comments?.length) hits.push({ i: c.i, hash: c.hash, comments });
   }
+  // Practice-mode notes never reach the server; still show them on this device.
+  const ai = await getAiSettings();
+  if (ai.enabled && ai.practiceMode) {
+    for (let i = 0; i < urls.length; i++) {
+      const extra = await mergePractice(urls[i]!, []);
+      if (!extra.length) continue;
+      const existing = hits.find((h) => h.i === i);
+      if (existing) existing.comments = await mergePractice(urls[i]!, existing.comments);
+      else {
+        const hash = await hashOf(urls[i]!);
+        if (hash) hits.push({ i, hash, comments: extra });
+      }
+    }
+  }
   return hits;
 }
 
@@ -316,24 +334,80 @@ async function handle(msg: Msg, tabId?: number): Promise<unknown> {
     case 'article': {
       const hash = await hashOf(msg.url);
       if (!hash) return { hash: null, article: null, comments: [] };
-      return { ...(await api<ArticlePayload>(`/article/${hash}`)), hash };
+      const payload = { ...(await api<ArticlePayload>(`/article/${hash}`)), hash };
+      const ai = await getAiSettings();
+      if (ai.enabled && ai.practiceMode) {
+        payload.comments = (await mergePractice(msg.url, payload.comments)).map((c) =>
+          c.id.startsWith('practice-') ? { ...c, mine: true, myVote: 0 as const } : c,
+        );
+      }
+      return payload;
     }
     case 'post': {
+      const ai = await getAiSettings();
+      if (ai.enabled && ai.practiceMode) {
+        const hash = await hashOf(msg.url);
+        if (!hash) throw new HttpError(400, 'invalid_url');
+        await addPractice(msg.url, {
+          id: `practice-${hash.slice(0, 12)}`,
+          type: msg.commentType,
+          body: msg.body,
+          up: 0,
+          down: 0,
+          score: 0,
+          createdAt: Date.now(),
+          author: null,
+          aiGenerated: Boolean(msg.aiGenerated),
+        });
+        await addLocalHit(hash);
+        return { hash };
+      }
       const res = await api<{ hash: string }>('/comments', {
-        body: { url: msg.url, title: msg.title, type: msg.commentType, body: msg.body },
+        body: { url: msg.url, title: msg.title, type: msg.commentType, body: msg.body, aiGenerated: Boolean(msg.aiGenerated) },
       });
       // Bucket first: saving the hit makes open pages look the article up again.
       await dropBucket(res.hash);
       await addLocalHit(res.hash);
       return { hash: res.hash };
     }
+    case 'fetchArticle':
+      return fetchArticle(msg.url);
     case 'edit': {
+      if (msg.id.startsWith('practice-')) {
+        const hash = await hashOf(msg.url);
+        if (!hash) throw new HttpError(400, 'invalid_url');
+        const prev = (await mergePractice(msg.url, []))[0];
+        await addPractice(msg.url, {
+          id: msg.id,
+          type: msg.commentType ?? prev?.type ?? 'clickbait',
+          body: msg.body ?? prev?.body ?? '',
+          up: 0,
+          down: 0,
+          score: 0,
+          createdAt: prev?.createdAt ?? Date.now(),
+          author: null,
+          aiGenerated: prev?.aiGenerated,
+        });
+        return null;
+      }
       await api(`/comments/${msg.id}`, { method: 'PATCH', body: { type: msg.commentType, body: msg.body } });
       const h = await hashOf(msg.url);
       if (h) await dropBucket(h);
       return null;
     }
     case 'delete': {
+      if (msg.id.startsWith('practice-')) {
+        const { practiceComments } = (await browser.storage.local.get('practiceComments')) as {
+          practiceComments?: Record<string, unknown>;
+        };
+        const hash = await hashOf(msg.url);
+        if (hash && practiceComments) {
+          const next = { ...practiceComments };
+          delete next[hash];
+          await browser.storage.local.set({ practiceComments: next });
+        }
+        return null;
+      }
       await api(`/comments/${msg.id}`, { method: 'DELETE' });
       const h = await hashOf(msg.url);
       if (h) await dropBucket(h);
@@ -392,7 +466,11 @@ export default defineBackground(() => {
   browser.runtime.onMessage.addListener((msg: Msg, sender, sendResponse: (r: Result<unknown>) => void) => {
     handle(msg, sender.tab?.id).then(
       (data) => sendResponse({ ok: true, data }),
-      (e) => sendResponse({ ok: false, error: e instanceof HttpError ? e.code : String(e?.message ?? e) }),
+      (e) =>
+        sendResponse({
+          ok: false,
+          error: e instanceof HttpError || e instanceof AiError ? e.code : String(e?.message ?? e),
+        }),
     );
     return true;
   });

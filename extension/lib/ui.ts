@@ -107,6 +107,7 @@ export function renderComment(c: ViewerComment, ctx: ListContext): HTMLLIElement
       'div',
       { class: 'tl-meta' },
       el('span', { class: 'tl-chip', style: { background: typeColor(ctx.types, c.type) } }, typeLabel(lang, c.type, ctx.types)),
+      c.aiGenerated ? el('span', { class: 'tl-chip tl-ai', title: t(lang, 'aiGeneratedHint') }, t(lang, 'aiGenerated')) : null,
       el('bdi', null, c.author ?? t(lang, 'anonymous')),
       el('span', null, '·'),
       el('time', { datetime: new Date(c.createdAt).toISOString() }, timeAgo(c.createdAt, lang)),

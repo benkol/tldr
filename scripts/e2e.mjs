@@ -5,7 +5,7 @@
 import { execSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import { readFile, mkdtemp } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { chromium } from 'playwright-core';
@@ -35,12 +35,24 @@ const server = createServer(async (req, res) => {
   }
 }).listen(FIX_PORT);
 
+function playwrightChromium() {
+  const root = path.join(os.homedir(), '.cache', 'ms-playwright');
+  if (!existsSync(root)) return undefined;
+  for (const dir of readdirSync(root).filter((d) => d.startsWith('chromium-')).sort().reverse()) {
+    const candidate = path.join(root, dir, 'chrome-linux64', 'chrome');
+    if (existsSync(candidate)) return candidate;
+  }
+  return undefined;
+}
+
+// Branded Chrome 137+ ignores --load-extension; Edge, Chromium and Chrome for Testing still honour it.
 const executablePath = [
   'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
   'C:/Program Files/Microsoft/Edge/Application/msedge.exe',
   '/usr/bin/microsoft-edge',
   '/usr/bin/chromium',
-].find((p) => existsSync(p));
+  playwrightChromium(),
+].find((p) => p && existsSync(p));
 
 const context = await chromium.launchPersistentContext(await mkdtemp(path.join(os.tmpdir(), 'tldr-e2e-')), {
   executablePath,

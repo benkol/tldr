@@ -9,7 +9,7 @@
     "web"
   ],
   "scripts": {
-    "test": "npm run test -w @tldr/shared && npm run test -w @tldr/api",
+    "test": "npm run test -w @tldr/shared && npm run test -w @tldr/api && npm run test -w @tldr/extension",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "dev:api": "npm run dev -w @tldr/api",
     "dev:web": "npm run dev -w @tldr/web",
