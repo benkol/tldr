@@ -2,7 +2,7 @@ import { browser } from '#imports';
 import type { Lang } from '@tldr/shared';
 import { send } from '../client';
 import { promptNano } from './nano';
-import { SYSTEM_PROMPT, userPrompt } from './prompt';
+import { articleNoteLang, SYSTEM_PROMPT, userPrompt } from './prompt';
 import { completeRemote } from './providers';
 import { MIN_ARTICLE_CHARS, sanitizeModelOutput } from './sanitize';
 import { getAiKeys, getAiSettings } from './storage';
@@ -73,7 +73,8 @@ export async function generateAnswer(opts: {
   if (!settings.enabled) throw new AiError('ai_off');
 
   const article = await readArticle(opts);
-  const user = userPrompt({ title: article.title, url: article.url, text: article.text, lang: opts.lang });
+  const noteLang = articleNoteLang(article.url, article.title, article.text, opts.lang);
+  const user = userPrompt({ title: article.title, url: article.url, text: article.text, lang: noteLang });
 
   let raw: string;
   if (settings.provider === 'chrome') {

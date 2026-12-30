@@ -31,16 +31,16 @@ export function looksPaywalled(text: string, html = ''): boolean {
  * Rejects empty, tiny, or instruction-following junk.
  */
 export function sanitizeModelOutput(raw: string): string {
+  // Keep the first line only. Do not split on ".", or "Dec. 28" and "3.27 inches" get cut off.
   let s = String(raw ?? '')
     .replace(/```[\s\S]*?```/g, ' ')
     .replace(/[*_`#]+/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
+    .split(/\n+/)
+    .map((line) => line.replace(/\s+/g, ' ').trim())
+    .find(Boolean) ?? '';
   s = s.replace(/^["'«»“”]+|["'«»“”]+$/g, '').trim();
   s = s.replace(/^(?:tl;?dr|answer|summary|note|אמ;לק|תשובה|תקציר)\s*[:：\-–]\s*/i, '');
-  // Keep the first sentence-like line; models sometimes add a second explanatory paragraph.
-  const first = s.split(/(?<=[.!?。]|[.!?]\s)/)[0]?.trim() || s;
-  s = [...first].slice(0, MAX_BODY).join('').trim();
+  s = [...s].slice(0, MAX_BODY).join('').trim();
   if ([...s].length < MIN_BODY) throw new AiError('empty_output');
   if (INJECTION_RE.test(s)) throw new AiError('unsafe_output');
   return s;

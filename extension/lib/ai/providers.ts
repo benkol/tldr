@@ -60,7 +60,7 @@ export async function completeRemote(
       {
         model,
         temperature: 0.2,
-        max_tokens: 60,
+        max_tokens: 120,
         messages: [
           { role: 'system', content: system },
           { role: 'user', content: user },
@@ -81,7 +81,7 @@ export async function completeRemote(
       },
       {
         model: 'claude-3-5-haiku-latest',
-        max_tokens: 60,
+        max_tokens: 120,
         temperature: 0.2,
         system,
         messages: [{ role: 'user', content: user }],
@@ -99,7 +99,7 @@ export async function completeRemote(
     {
       systemInstruction: { parts: [{ text: system }] },
       contents: [{ role: 'user', parts: [{ text: user }] }],
-      generationConfig: { temperature: 0.2, maxOutputTokens: 60 },
+      generationConfig: { temperature: 0.2, maxOutputTokens: 120 },
     },
   );
   const text = (data as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> }).candidates?.[0]?.content
