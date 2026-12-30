@@ -102,6 +102,26 @@ describe('comments', () => {
     expect(other.data.comments[0].mine).toBe(false);
   });
 
+  it('stores an optional AI-generated flag and clears it when the body is rewritten', async () => {
+    const d = device();
+    const url = 'https://www.walla.co.il/item/ai-flag-1';
+    const posted = await json('/comments', {
+      device: d,
+      body: { url, type: 'clickbait', body: 'The dog was adopted.', aiGenerated: true },
+    });
+    expect(posted.status).toBe(201);
+    expect(posted.data.comment.aiGenerated).toBe(true);
+    const hash = await articleHash(url);
+    const view = await json<ArticlePayload>(`/article/${hash}`, { device: d });
+    expect(view.data.comments[0].aiGenerated).toBe(true);
+
+    const id = posted.data.comment.id as string;
+    expect((await json(`/comments/${id}`, { method: 'PATCH', device: d, body: { body: 'The dog was adopted, not lost.' } })).status).toBe(200);
+    const edited = await json<ArticlePayload>(`/article/${hash}`, { device: d });
+    expect(edited.data.comments[0].aiGenerated).toBeUndefined();
+    expect(edited.data.comments[0].body).toBe('The dog was adopted, not lost.');
+  });
+
   it('validates input', async () => {
     const d = device();
     const bad = [

@@ -29,8 +29,9 @@ export type Msg =
   | { type: 'pageSeen'; url: string }
   | { type: 'article'; url: string }
   | { type: 'commentTypes' }
-  | { type: 'post'; url: string; title: string | null; commentType: string; body: string }
+  | { type: 'post'; url: string; title: string | null; commentType: string; body: string; aiGenerated?: boolean }
   | { type: 'edit'; id: string; commentType?: string; body?: string; url: string }
+  | { type: 'fetchArticle'; url: string }
   | { type: 'delete'; id: string; url: string }
   | { type: 'vote'; id: string; value: -1 | 0 | 1; url?: string }
   | { type: 'report'; id: string; reason: ReportReason }
@@ -64,6 +65,7 @@ export interface Responses {
   commentTypes: CommentType[];
   post: { hash: string };
   edit: null;
+  fetchArticle: import('./ai/types').ArticleText;
   delete: null;
   vote: { up: number; down: number; score: number; myVote: -1 | 0 | 1 };
   report: null;

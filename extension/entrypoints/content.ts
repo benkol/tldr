@@ -14,6 +14,7 @@ import {
   type ViewerComment,
 } from '@tldr/shared';
 import { el } from '@tldr/shared/dom';
+import { extractFromDocument } from '../lib/ai/extract';
 import { IS_DEV, SITE_BASE, getSettings, isDisabled, langOf, send } from '../lib/client';
 import type { PageInfo, Settings } from '../lib/messages';
 import { COMMENT_CSS, TOKENS, TOKENS_DARK, logoSvg } from '../lib/styles';
@@ -63,9 +64,13 @@ export default defineContentScript({
     if (location.origin === new URL(SITE_BASE).origin) return;
 
     // Popup asks the page which article it is.
-    browser.runtime.onMessage.addListener((msg: { type?: string }, _sender, sendResponse: (r: PageInfo) => void) => {
+    browser.runtime.onMessage.addListener((msg: { type?: string }, _sender, sendResponse: (r: unknown) => void) => {
       if (msg?.type === 'getPageInfo') {
         sendResponse(pageInfo());
+        return true;
+      }
+      if (msg?.type === 'getArticleText') {
+        sendResponse(extractFromDocument(document, pageInfo().url, 'tab'));
         return true;
       }
       return undefined;

@@ -25,6 +25,8 @@ export interface PublicComment {
   createdAt: number;
   /** null = anonymous or no nickname yet. */
   author: string | null;
+  /** True when the author submitted a note that started as an AI draft. Older servers omit this. */
+  aiGenerated?: boolean;
 }
 
 /** A comment as seen by a specific viewer. */

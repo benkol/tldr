@@ -52,6 +52,7 @@ export interface CommentRow {
   status: 'visible' | 'hidden' | 'deleted';
   created_at: number;
   updated_at: number;
+  ai_generated: number;
 }
 
 export type AppEnv = {

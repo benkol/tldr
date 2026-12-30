@@ -10,6 +10,7 @@
     "build:all": "wxt build && wxt build -b edge && wxt build -b firefox",
     "zip": "wxt zip && wxt zip -b edge && wxt zip -b firefox",
     "typecheck": "wxt prepare && tsc --noEmit",
+    "test": "vitest run",
     "postinstall": "wxt prepare"
   },
   "dependencies": {
@@ -17,6 +18,7 @@
   },
   "devDependencies": {
     "typescript": "^5.6.0",
+    "vitest": "^4.1.0",
     "wxt": "^0.21.5"
   }
 }

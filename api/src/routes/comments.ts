@@ -64,7 +64,7 @@ async function actor(c: Context<AppEnv>) {
 }
 
 commentRoutes.post('/comments', async (c) => {
-  const input = await readJson<{ url?: string; title?: string; type?: string; body?: string }>(c);
+  const input = await readJson<{ url?: string; title?: string; type?: string; body?: string; aiGenerated?: unknown }>(c);
   const who = await actor(c);
   await rateLimit(c, who.key);
 
@@ -73,6 +73,7 @@ commentRoutes.post('/comments', async (c) => {
   const type = await validType(c, input.type);
   const body = validBody(input.body);
   const title = cleanText(input.title).slice(0, 300) || null;
+  const aiGenerated = input.aiGenerated === true ? 1 : 0;
   const hash = await hashNormalized(normalized);
   const domain = hostOf(normalized);
   const t = now();
@@ -91,9 +92,9 @@ commentRoutes.post('/comments', async (c) => {
   const id = newId();
   try {
     await c.env.DB.prepare(
-      `INSERT INTO comments (id, article_id, user_id, anon_id, type, body, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO comments (id, article_id, user_id, anon_id, type, body, created_at, updated_at, ai_generated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
-      .bind(id, article.id, who.user?.id ?? null, who.device?.id ?? null, type, body, t, t)
+      .bind(id, article.id, who.user?.id ?? null, who.device?.id ?? null, type, body, t, t, aiGenerated)
       .run();
   } catch (e) {
     if (String(e).includes('UNIQUE')) throw new ApiError(409, 'already_commented');
@@ -109,6 +110,7 @@ commentRoutes.post('/comments', async (c) => {
   const comment: ViewerComment = {
     id, type, body, up: 0, down: 0, score: 0, createdAt: t,
     author: who.user?.nickname ?? null, mine: true, myVote: 0,
+    ...(aiGenerated ? { aiGenerated: true } : {}),
   };
   return c.json({ hash, comment }, 201);
 });
@@ -124,8 +126,10 @@ commentRoutes.patch('/comments/:id', async (c) => {
 
   const type = input.type !== undefined ? await validType(c, input.type) : row.type;
   const body = input.body !== undefined ? validBody(input.body) : row.body;
-  await c.env.DB.prepare('UPDATE comments SET type = ?, body = ?, updated_at = ? WHERE id = ?')
-    .bind(type, body, now(), row.id)
+  // A rewritten note is the author's own words, so the AI flag comes off.
+  const aiGenerated = input.body !== undefined && body !== row.body ? 0 : row.ai_generated;
+  await c.env.DB.prepare('UPDATE comments SET type = ?, body = ?, ai_generated = ?, updated_at = ? WHERE id = ?')
+    .bind(type, body, aiGenerated, now(), row.id)
     .run();
   await invalidateBucket(origin(c), row.url_hash);
   return c.json({ ok: true, type, body });

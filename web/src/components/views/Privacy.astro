@@ -25,6 +25,7 @@ const { lang } = Astro.props;
           <li><strong>התחברות עם אימייל</strong> — הכתובת משמשת רק כדי לשלוח לכם קוד כניסה, דרך שירות המיילים Resend. אצלנו נשמר רק גיבוב של הכתובת, כך שאי אפשר לשחזר ממנו את הכתובת או לשלוח אליה מיילים נוספים.</li>
           <li><strong>בלי חשבון</strong> — התוסף יוצר מזהה אקראי במכשיר; בשרת נשמר רק הגיבוב שלו, כדי שתוכלו לערוך את התגובות שלכם ולהעביר אותן לחשבון כשתתחברו.</li>
           <li><strong>הצבעות ודיווחים</strong> — כדי למנוע הצבעות כפולות.</li>
+          <li><strong>טיוטת AI (רשות)</strong> — אם מפעילים את האפשרות, טקסט הכתבה נשלח רק למודל המובנה של הדפדפן או לספק שבחרתם. מפתח ה־API נשמר במכשיר בלבד ואינו נשלח לשרת של אמ;לק. תגובה מתפרסמת רק אחרי אישור שלכם.</li>
         </ul>
         <h2 id="delete-data">מחיקת המידע שלכם</h2>
         <p>אפשר לערוך ולמחוק כל תגובה בעמוד <a href="/account/">החשבון שלי</a> או מתוך התוסף. מחיקת תגובה מוחקת את הטקסט שלה.</p>
@@ -53,6 +54,7 @@ const { lang } = Astro.props;
           <li><strong>Email sign-in</strong> — your address is used only to send you a sign-in code, through the email service Resend. We store only a hash of the address, so it can't be recovered from our data or used to email you again.</li>
           <li><strong>Without an account</strong> — the extension creates a random identifier on your device; the server stores only its hash, so you can edit your notes and move them to an account when you sign in.</li>
           <li><strong>Votes and reports</strong> — to prevent duplicates.</li>
+          <li><strong>Optional AI draft</strong> — if you turn this on, article text is sent only to the browser's built-in model or the provider you chose. Your API key stays on your device and is never sent to the TL;DR server. A note is published only after you confirm it.</li>
         </ul>
         <h2 id="delete-data">Deleting your data</h2>
         <p>You can edit and delete any of your notes on the <a href="/en/account/">My account</a> page or from the extension. Deleting a note deletes its text.</p>
