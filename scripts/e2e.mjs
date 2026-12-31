@@ -199,14 +199,18 @@ try {
       <a class="t" id="c-go" href="${href}?utm_source=x"><span>חדשות</span><h2>לא תאמינו מה קרה בסוף</h2></a>
       <a class="t" id="c-card" href="${href}-card"><div style="font-size:12px">YNET.CO.IL</div><div style="font-size:17px">הכותרת <b>הגדולה</b> של הכרטיס</div><div style="font-size:14px">תיאור ארוך הרבה יותר מהכותרת, שמופיע מתחתיה באותיות קטנות</div></a>
       <article><h3>הכותרת של הכרטיס כולו</h3><a class="t" id="c-more" href="${href}-more">קראו עוד</a></article>
-      <a class="t" id="c-short" href="${href}-short">קראו עוד</a>`);
+      <a class="t" id="c-short" href="${href}-short">קראו עוד</a>
+      <a class="t" id="c-tco" href="https://t.co/fixture003" title="${location.origin}${href}-tco">הכותרת של קישור מקוצר</a>
+      <a class="t" id="c-address" href="https://t.co/fixture004" title="${location.origin}${href}-address">ynet.co.il/news/article/clic…</a>`);
   }, clickedPath);
   const remembered = (suffix) => send({ type: 'clickedTitle', urls: [`${FIX}${clickedPath}${suffix}`] }).then((r) => r.data);
-  for (const id of ['c-card', 'c-more', 'c-short']) await feed.locator(`#${id}`).click();
+  for (const id of ['c-card', 'c-more', 'c-short', 'c-tco', 'c-address']) await feed.locator(`#${id}`).click();
   await feed.waitForTimeout(300);
   check((await remembered('-card')) === 'הכותרת הגדולה של הכרטיס', 'link preview: takes the headline, not the longer description');
   check((await remembered('-more')) === 'הכותרת של הכרטיס כולו', '"Read more" link: takes its card\'s headline');
   check((await remembered('-short')) === null, '"Read more" link without a card: nothing remembered');
+  check((await remembered('-tco')) === 'הכותרת של קישור מקוצר', "t.co link: headline remembered under the article's own address");
+  check((await remembered('-address')) === null, 'link that only shows an address: nothing remembered');
   await feed.locator('#c-go').click(); // really leaves the page
   await feed.waitForURL(`**${clickedPath}*`);
   await feed.waitForTimeout(300);

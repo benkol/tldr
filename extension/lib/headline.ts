@@ -9,7 +9,9 @@ const EMPHASIS = /^(B|EM|I|MARK|STRONG|U)$/;
 
 const clean = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
 const longest = (texts: string[]) => texts.reduce((a, b) => (b.length > a.length ? b : a), '');
-const isHeadline = (s: string) => s.length >= MIN_HEADLINE && !/^(https?:|www\.)/i.test(s);
+/** Link text that is just an address, often cut short: ynet.co.il/news/article/s… */
+const ADDRESS = /^(https?:|www\.)|^[^\s/]+\.[^\s/]+\/\S*$/i;
+const isHeadline = (s: string) => s.length >= MIN_HEADLINE && !ADDRESS.test(s);
 
 /** The headline of a link, or null when it can't be told. */
 export function clickedHeadline(a: HTMLAnchorElement): string | null {

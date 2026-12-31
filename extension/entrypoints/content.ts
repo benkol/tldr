@@ -143,11 +143,12 @@ function rememberClick(e: MouseEvent) {
   if (path.some((n) => n.hasAttribute(HOST_ATTR))) return; // our own badge
   const a = path.find((n) => n instanceof HTMLAnchorElement);
   if (!a || !/^https?:/.test(a.href)) return;
+  const url = linkUrl(a);
   // Links to this same page ("Jump to comments") don't lead anywhere new.
-  const target = normalizeUrl(a.href);
+  const target = normalizeUrl(url);
   if (target === normalizeUrl(location.href) || target === normalizeUrl(pageInfo().url)) return;
   const title = clickedHeadline(a);
-  if (title) void send({ type: 'clicked', url: a.href, title });
+  if (title) void send({ type: 'clicked', url, title });
 }
 
 /** The address a link leads to, as far as the page tells. */
