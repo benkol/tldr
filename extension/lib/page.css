@@ -49,6 +49,10 @@ h2 { font-size: 13px; text-transform: none; color: var(--tl-muted); margin: 16px
 .type-opt input:checked + span { color: #fff; border-color: transparent; }
 .type-opt input:focus-visible + span { outline: 2px solid var(--tl-focus); outline-offset: 1px; }
 
+.clicked { margin-bottom: 10px; padding-inline-start: 10px; border-inline-start: 3px solid var(--tl-line); font-size: 12px; }
+.clicked-title { font-size: 14px; overflow-wrap: anywhere; }
+.clicked .link { padding: 0; }
+
 textarea, input[type="text"], input[type="number"], select {
   width: 100%; font: inherit; color: var(--tl-ink); background: var(--tl-surface);
   border: 1px solid var(--tl-line); border-radius: 8px; padding: 8px 10px;

@@ -94,7 +94,7 @@ function isTrackingParam(key: string): boolean {
 
 /**
  * Redirect wrappers that carry the destination inside their own URL, so it can be read
- * locally without a request. (Shorteners like bit.ly don't, and are deliberately not resolved.)
+ * locally without a request. (Shorteners like bit.ly don't, and are deliberately never asked; see expandShortLink.)
  */
 const WRAPPERS: Array<{ host: RegExp; path?: RegExp; target: (u: URL) => string | null }> = [
   // Facebook, Messenger
@@ -182,6 +182,22 @@ export function normalizeUrl(raw: string, base?: string): string | null {
   const query = kept.length ? '?' + new URLSearchParams(kept).toString() : '';
 
   return `${host}${port}${path}${query}`;
+}
+
+const SHORTENERS = new Set([
+  't.co', 'lnkd.in', 'bit.ly', 'tinyurl.com', 'ow.ly', 'buff.ly', 'dlvr.it', 'trib.al', 'fb.me', 'goo.gl', 'is.gd',
+]);
+
+/**
+ * Where a shortened link leads, when the page itself says so: X puts the full address in the tooltip of its t.co links.
+ * Only known shorteners are expanded, so a tooltip can't redirect other links. Anything else is returned as is.
+ */
+export function expandShortLink(href: string, tooltip: string | null): string {
+  const target = tooltip?.trim();
+  // An address cut off with "…" isn't the article's.
+  if (!target || !/^https?:\/\/[^\s…]+$/i.test(target) || target.endsWith('...')) return href;
+  const normalized = normalizeUrl(href);
+  return normalized && SHORTENERS.has(hostOf(normalized)) && normalizeUrl(target) ? target : href;
 }
 
 /** Host part (without port) of a normalized URL. */

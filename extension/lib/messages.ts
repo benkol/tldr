@@ -29,7 +29,10 @@ export type Msg =
   | { type: 'pageSeen'; url: string }
   | { type: 'article'; url: string }
   | { type: 'commentTypes' }
-  | { type: 'post'; url: string; title: string | null; commentType: string; body: string }
+  | { type: 'clicked'; url: string; title: string }
+  | { type: 'clickedTitle'; urls: string[] }
+  | { type: 'forgetClicked'; urls: string[] }
+  | { type: 'post'; url: string; title: string | null; clickedTitle?: string | null; commentType: string; body: string }
   | { type: 'edit'; id: string; commentType?: string; body?: string; url: string }
   | { type: 'delete'; id: string; url: string }
   | { type: 'vote'; id: string; value: -1 | 0 | 1; url?: string }
@@ -62,6 +65,9 @@ export interface Responses {
   pageSeen: null;
   article: ArticlePayload & { hash: string | null };
   commentTypes: CommentType[];
+  clicked: null;
+  clickedTitle: string | null;
+  forgetClicked: null;
   post: { hash: string };
   edit: null;
   delete: null;

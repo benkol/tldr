@@ -37,7 +37,9 @@
   <!-- Links to an article nobody has written about yet: home.html?fresh=<id> -->
 <article id="a15"><a href="/fresh"><h2>כתבה חדשה לגמרי שעוד אין עליה שום הערה</h2></a></article>
 <script>document.querySelector('#a15 a').href = `/news/article/${new URLSearchParams(location.search).get('fresh') ?? 'none'}`;</script>
-<script>
+<article id="a17"><a href="https://t.co/fixture001" title="https://www.ynet.co.il/news/article/seed001">ynet.co.il/news/article/s…</a></article>
+  <article id="a18"><a href="https://t.co/fixture002">ynet.co.il/news/article/s…</a></article>
+  <script>
     // Simulates an infinite feed adding content after load.
     setTimeout(() => {
       document.getElementById('later').innerHTML =

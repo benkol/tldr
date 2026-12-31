@@ -15,12 +15,16 @@ let types: CommentType[] = [];
 let auth: AuthState = { me: null, signedIn: false };
 let page: PageInfo | null = null;
 let tabHost = '';
+let tabUrl = '';
+/** The headline the user clicked to get here; posted with the note unless they remove it. */
+let clickedTitle: string | null = null;
 
 async function pageInfo(): Promise<PageInfo | null> {
   const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
   if (!tab?.id || !tab.url || !/^https?:/.test(tab.url)) return null;
   if (new URL(tab.url).origin === new URL(SITE_BASE).origin) return null; // our own website
   tabHost = new URL(tab.url).hostname;
+  tabUrl = tab.url;
   try {
     return (await browser.tabs.sendMessage(tab.id, { type: 'getPageInfo' })) as PageInfo;
   } catch {
@@ -43,6 +47,34 @@ function header(): HTMLElement {
       el('button', { class: 'icon-btn', type: 'button', title: t(lang, 'settings'), 'aria-label': t(lang, 'settings'), onclick: () => browser.runtime.openOptionsPage() }, '⚙'),
     ),
   );
+}
+
+/** The link may have used the page's address or its canonical one. */
+const clickedUrls = () => (page ? [page.url, tabUrl] : []);
+
+function clickedBox(): HTMLElement {
+  const box = el(
+    'div',
+    { class: 'clicked' },
+    el('div', { class: 'muted' }, `${t(lang, 'headlineYouClicked')}:`),
+    el('div', { class: 'clicked-title', dir: 'auto' }, clickedTitle),
+    el(
+      'div',
+      { class: 'muted' },
+      t(lang, 'headlineYouClickedNote'),
+      ' ',
+      el('button', {
+        class: 'link',
+        type: 'button',
+        onclick: () => {
+          clickedTitle = null;
+          void send({ type: 'forgetClicked', urls: clickedUrls() });
+          box.remove();
+        },
+      }, t(lang, 'removeHeadline')),
+    ),
+  );
+  return box;
 }
 
 function composeForm(existing: ViewerComment | null, onDone: () => void): HTMLElement {
@@ -73,6 +105,7 @@ function composeForm(existing: ViewerComment | null, onDone: () => void): HTMLEl
   const form = el(
     'form',
     null,
+    clickedTitle && !existing ? clickedBox() : null,
     el('div', { class: 'muted' }, t(lang, 'chooseType')),
     el('div', { class: 'types', role: 'radiogroup', 'aria-label': t(lang, 'chooseType') }, radios),
     textarea,
@@ -97,7 +130,7 @@ function composeForm(existing: ViewerComment | null, onDone: () => void): HTMLEl
     updateSubmit();
     const res = existing
       ? await send({ type: 'edit', id: existing.id, commentType: type, body, url: page.url })
-      : await send({ type: 'post', url: page.url, title: page.title, commentType: type, body });
+      : await send({ type: 'post', url: page.url, title: page.title, clickedTitle, commentType: type, body });
     sending = false;
     updateSubmit();
     if (!res.ok) {
@@ -229,6 +262,7 @@ function accountLine(): HTMLElement {
   lang = langOf(settings);
   const [p, tp, au] = await Promise.all([pageInfo(), send({ type: 'commentTypes' }), send({ type: 'auth' })]);
   page = p;
+  clickedTitle = (await send({ type: 'clickedTitle', urls: clickedUrls() })).data ?? null;
   types = tp.data ?? [];
   auth = au.data ?? auth;
   await render();

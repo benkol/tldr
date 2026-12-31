@@ -76,12 +76,12 @@ Shows community-written notes that explain clickbait and misleading headlines ne
 
 **Permission justifications:**
 
-- `storage`: Saves the user's settings, sign-in session, an anonymous device ID for notes written without signing in, and the cached list of articles that have notes.
+- `storage`: Saves the user's settings, sign-in session, an anonymous device ID for notes written without signing in, and the cached list of articles that have notes. Also keeps the headlines of recently clicked links in memory until the browser closes, so the user can attach one to a note.
 - `alarms`: Refreshes the cached list of articles that have notes every 15 minutes.
 - `identity`: Signs the user in with Google through chrome.identity.launchWebAuthFlow.
 - `activeTab`: When the user opens the popup, reads the current tab's address and title so they can read or write a note about that article.
 - Host permission `https://tldr.benkol.com/*`: The extension's own server, for loading notes, posting, voting and sign-in.
-- Content script on all sites: Finds links on the page and shows the note mark next to links to articles that have notes. Matching is done locally against a downloaded filter; page addresses are not sent to the server.
+- Content script on all sites: Finds links on the page and shows the note mark next to links to articles that have notes. Matching is done locally against a downloaded filter; page addresses are not sent to the server. When a link is clicked, its headline is remembered in the browser, and is sent only if the user posts a note about that article and keeps the headline.
 
 **Remote code:** No, I am not using remote code. (All scripts are in the package; the server only returns JSON data.)
 
@@ -89,7 +89,7 @@ Shows community-written notes that explain clickbait and misleading headlines ne
 
 - [x] Personally identifiable information — only an email address, and only if the user chooses email sign-in. It is used once to send the sign-in code and is not stored (only a one-way hash is kept).
 - [x] Authentication information — the sign-in session token.
-- [x] Website content — the address and title of an article, only when the user writes a note about it.
+- [x] Website content — the address and title of an article, and the headline the user clicked to reach it, only when the user writes a note about it.
 - [ ] Health, Financial, Personal communications, Location, Web history, User activity: not collected.
 
 **Certify all three:** not sold to third parties; not used for purposes unrelated to the single purpose; not used for creditworthiness or lending.

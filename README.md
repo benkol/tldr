@@ -15,7 +15,7 @@ scripts           icons, dev seed data, end-to-end test, fixtures
 
 ## How it works
 
-- **Matching:** every link is normalized (`packages/shared/src/url.ts`). That means no scheme, no `www.`/`m.`, no fragment and no trailing slash, and Facebook/Google redirect wrappers are unwrapped. Known news sites drop all query params, apart from a keep-list such as Globes `did`. Other sites drop only tracking params (`utm_*`, `fbclid`, …). The normalized URL is then hashed with SHA-256.
+- **Matching:** every link is normalized (`packages/shared/src/url.ts`). That means no scheme, no `www.`/`m.`, no fragment and no trailing slash, and Facebook/Google redirect wrappers are unwrapped. Shortened links (`t.co`, `bit.ly`, …) are matched only when their tooltip holds the full address, as on X; the shortener is never contacted. Known news sites drop all query params, apart from a keep-list such as Globes `did`. Other sites drop only tracking params (`utm_*`, `fbclid`, …). The normalized URL is then hashed with SHA-256.
 - **Privacy and load:**
   - The extension downloads a Bloom filter of all hashes that have notes (`/api/v1/filter`). It is ~1.8 KB per 1,000 articles (sized with 50% head-room for a ~1% false-positive rate), edge-cached, uses ETag, and is refreshed every 15 minutes. Every link is checked against it **locally**.
   - Only filter hits trigger a request, and even then only for a *bucket*: the first 3 hex characters of the hash, so 1 of 4,096 buckets (`/api/v1/bucket/abc`). The server never learns which link you saw. Buckets are edge-cached for 60 seconds and cached in the extension's session storage.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bucketOf, hashNormalized, normalizeUrl, sameSite, siteRuleFor } from '../src/url';
+import { bucketOf, expandShortLink, hashNormalized, normalizeUrl, sameSite, siteRuleFor } from '../src/url';
 import { countryForHost } from '../src/country';
 
 describe('normalizeUrl', () => {
@@ -81,6 +81,27 @@ describe('normalizeUrl', () => {
     expect(normalizeUrl('https://www.globes.co.il/news/article.aspx?did=1')).not.toBe(
       normalizeUrl('https://www.globes.co.il/news/article.aspx?did=2'),
     );
+  });
+});
+
+describe('expandShortLink', () => {
+  const article = 'https://www.mako.co.il/news/Article-1.htm';
+
+  it('uses the address in the tooltip of a shortened link', () => {
+    expect(expandShortLink('https://t.co/nJ8BPpomsW', article)).toBe(article);
+    expect(expandShortLink('https://www.bit.ly/abc', ` ${article} `)).toBe(article);
+    expect(expandShortLink('https://l.facebook.com/l.php?u=https%3A%2F%2Fbit.ly%2Fabc', article)).toBe(article);
+  });
+
+  it('ignores tooltips that are not a full address', () => {
+    for (const tip of [null, '', 'Read more', 'mako.co.il/news', 'https://www.mako.co.il/ne…', 'https://www.mako.co.il/ne...', `See ${article}`, 'javascript:alert(1)']) {
+      expect(expandShortLink('https://t.co/abc', tip)).toBe('https://t.co/abc');
+    }
+  });
+
+  it('ignores the tooltip of a link that is not shortened', () => {
+    expect(expandShortLink('https://example.com/a', article)).toBe('https://example.com/a');
+    expect(expandShortLink('https://not-t.co/a', article)).toBe('https://not-t.co/a');
   });
 });
 

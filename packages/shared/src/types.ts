@@ -70,6 +70,8 @@ export interface LeaderboardRow {
 
 export interface UserComment extends ViewerComment {
   article: { url: string; title: string | null; domain: string; country: string };
+  /** The headline the author clicked to get to the article; null when unknown or left out. */
+  clickedTitle: string | null;
   status: 'visible' | 'hidden' | 'deleted';
 }
 
@@ -96,4 +98,5 @@ export const REPORT_REASONS: ReportReason[] = ['spam', 'abuse', 'wrong', 'other'
 
 export const MAX_BODY = 280;
 export const MIN_BODY = 2;
+export const MAX_TITLE = 300;
 export const NICKNAME_RE = /^[\p{L}\p{N}_.\-]{3,24}$/u;

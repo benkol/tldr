@@ -129,14 +129,14 @@ publicRoutes.get('/users/:nickname', async (c) => {
   if (!user || user.banned) throw new ApiError(404, 'user_not_found');
   const [{ results }, total] = await Promise.all([
     c.env.DB.prepare(
-      `SELECT ${COMMENT_SELECT}, c.status, a.normalized_url, a.title, a.domain, a.country
+      `SELECT ${COMMENT_SELECT}, c.status, a.normalized_url, a.title, a.domain, a.country, c.clicked_title
          FROM comments c JOIN articles a ON a.id = c.article_id
          LEFT JOIN users u ON u.id = c.user_id
         WHERE c.user_id = ? AND c.status = 'visible'
         ORDER BY c.created_at DESC LIMIT 200`,
     )
       .bind(user.id)
-      .all<CommentJoinRow & { status: UserComment['status']; normalized_url: string; title: string | null; domain: string; country: string }>(),
+      .all<CommentJoinRow & { status: UserComment['status']; clicked_title: string | null; normalized_url: string; title: string | null; domain: string; country: string }>(),
     c.env.DB.prepare('SELECT score, comments FROM leaderboard WHERE user_id = ? AND country = ?')
       .bind(user.id, GLOBAL_BOARD)
       .first<{ score: number; comments: number }>(),
@@ -147,6 +147,7 @@ publicRoutes.get('/users/:nickname', async (c) => {
     comments: results.map<UserComment>((r) => ({
       ...toPublic(r),
       status: r.status,
+      clickedTitle: r.clicked_title,
       article: { url: r.normalized_url, title: r.title, domain: r.domain, country: r.country },
     })),
   });

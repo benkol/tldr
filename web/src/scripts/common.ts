@@ -30,12 +30,19 @@ export function commentTypes(): Promise<CommentType[]> {
   return typesCache;
 }
 
+/** The headline the author clicked, when it isn't the article's own. */
+export function clickedHeadline(clicked: string | null, title: string | null): HTMLElement | null {
+  if (!clicked || clicked === title) return null;
+  return el('div', { class: 'muted' }, `${t(lang(), 'headlineClicked')}: `, el('bdi', null, clicked));
+}
+
 export function articleLink(c: UserComment): HTMLElement {
   return el(
     'div',
     { class: 'article' },
     el('a', { href: `https://${c.article.url}`, rel: 'noopener nofollow ugc', target: '_blank', dir: 'auto' }, c.article.title || c.article.url),
     el('span', { class: 'muted' }, ` · ${c.article.domain}`),
+    clickedHeadline(c.clickedTitle, c.article.title),
   );
 }
 

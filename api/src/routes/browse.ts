@@ -62,12 +62,13 @@ browseRoutes.get('/comments', (c) => {
   filter('to', /^\d{1,15}$/, 'c.created_at < ?', Number);
   filter('min', /^-?\d{1,9}$/, 'c.score >= ?', Number);
 
-  // Every word must appear in the comment or the headline. instr, because D1 caps LIKE patterns at 50 bytes.
+  // Every word must appear in the comment or a headline (the article's or the clicked one). instr, because D1 caps LIKE patterns at 50 bytes.
   const q = (c.req.query('q') ?? '').trim().replace(/\s+/g, ' ').slice(0, 100);
   if (q) {
     for (const word of q.split(' ').slice(0, 8)) {
-      where.push(`(instr(lower(c.body), lower(?)) > 0 OR instr(lower(COALESCE(a.title, '')), lower(?)) > 0)`);
-      binds.push(word, word);
+      const columns = ['c.body', 'a.title', 'c.clicked_title'];
+      where.push(`(${columns.map((col) => `instr(lower(COALESCE(${col}, '')), lower(?)) > 0`).join(' OR ')})`);
+      binds.push(...columns.map(() => word));
     }
     key.searchParams.set('q', q);
   }
@@ -91,12 +92,12 @@ browseRoutes.get('/comments', (c) => {
     const from = 'FROM comments c JOIN articles a ON a.id = c.article_id';
     const [{ results }, count] = await Promise.all([
       c.env.DB.prepare(
-        `SELECT ${COMMENT_SELECT}, a.normalized_url, a.title, a.domain, a.country
+        `SELECT ${COMMENT_SELECT}, a.normalized_url, a.title, a.domain, a.country, c.clicked_title
            ${from} LEFT JOIN users u ON u.id = c.user_id
           WHERE ${pageWhere.join(' AND ')} ORDER BY ${order} LIMIT ${PAGE_SIZE + 1}`,
       )
         .bind(...pageBinds)
-        .all<CommentJoinRow & { normalized_url: string; title: string | null; domain: string; country: string }>(),
+        .all<CommentJoinRow & { clicked_title: string | null; normalized_url: string; title: string | null; domain: string; country: string }>(),
       // The total doesn't change between pages, so only the first one counts.
       rawCursor
         ? null
@@ -110,6 +111,7 @@ browseRoutes.get('/comments', (c) => {
       comments: page.map<UserComment>((r) => ({
         ...toPublic(r),
         status: 'visible',
+        clickedTitle: r.clicked_title,
         article: { url: r.normalized_url, title: r.title, domain: r.domain, country: r.country },
       })),
     };

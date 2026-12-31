@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import type { Context } from 'hono';
-import { MAX_BODY, MIN_BODY, REPORT_REASONS, articleLang, countryForHost, hashNormalized, hostOf, normalizeUrl } from '@tldr/shared';
+import { MAX_BODY, MAX_TITLE, MIN_BODY, REPORT_REASONS, articleLang, countryForHost, hashNormalized, hostOf, normalizeUrl } from '@tldr/shared';
 import type { ReportReason, ViewerComment } from '@tldr/shared';
 import type { AppEnv, CommentRow } from '../env';
 import { getDevice, isOwner, requireUser } from '../identity';
@@ -64,7 +64,7 @@ async function actor(c: Context<AppEnv>) {
 }
 
 commentRoutes.post('/comments', async (c) => {
-  const input = await readJson<{ url?: string; title?: string; type?: string; body?: string }>(c);
+  const input = await readJson<{ url?: string; title?: string; clickedTitle?: string | null; type?: string; body?: string }>(c);
   const who = await actor(c);
   await rateLimit(c, who.key);
 
@@ -72,7 +72,8 @@ commentRoutes.post('/comments', async (c) => {
   if (!normalized) throw new ApiError(400, 'invalid_url');
   const type = await validType(c, input.type);
   const body = validBody(input.body);
-  const title = cleanText(input.title).slice(0, 300) || null;
+  const title = cleanText(input.title).slice(0, MAX_TITLE) || null;
+  const clickedTitle = cleanText(input.clickedTitle).slice(0, MAX_TITLE) || null;
   const hash = await hashNormalized(normalized);
   const domain = hostOf(normalized);
   const t = now();
@@ -91,9 +92,9 @@ commentRoutes.post('/comments', async (c) => {
   const id = newId();
   try {
     await c.env.DB.prepare(
-      `INSERT INTO comments (id, article_id, user_id, anon_id, type, body, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO comments (id, article_id, user_id, anon_id, type, body, clicked_title, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
-      .bind(id, article.id, who.user?.id ?? null, who.device?.id ?? null, type, body, t, t)
+      .bind(id, article.id, who.user?.id ?? null, who.device?.id ?? null, type, body, clickedTitle, t, t)
       .run();
   } catch (e) {
     if (String(e).includes('UNIQUE')) throw new ApiError(409, 'already_commented');
@@ -137,7 +138,7 @@ commentRoutes.delete('/comments/:id', async (c) => {
   const device = await getDevice(c, false);
   if (!isOwner(row, user, device) && user?.role !== 'admin') throw new ApiError(403, 'not_owner');
   // Soft delete, but drop the text: deleting means the words are gone.
-  await c.env.DB.prepare(`UPDATE comments SET status = 'deleted', body = '', updated_at = ? WHERE id = ?`)
+  await c.env.DB.prepare(`UPDATE comments SET status = 'deleted', body = '', clicked_title = NULL, updated_at = ? WHERE id = ?`)
     .bind(now(), row.id)
     .run();
   await Promise.all([

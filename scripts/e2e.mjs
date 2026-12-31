@@ -72,6 +72,8 @@ try {
   check((await badgeIn('a5')) === 1, 'badge on a link added later (infinite feed)');
   check((await badgeIn('a13')) === 1, 'badge appears when a card is swapped to an article with notes');
   check((await page.evaluate(() => window.a14HadMarker)) && (await badgeIn('a14')) === 0, 'badge goes away when a card is swapped to an article without notes');
+  check((await badgeIn('a17')) === 1, 'badge on a t.co link whose tooltip holds the address');
+  check((await badgeIn('a18')) === 0, 'no badge on a t.co link that does not say where it leads');
   const badgeLabel = await marker('a1').locator('.badge').getAttribute('aria-label');
   check(/2/.test(badgeLabel ?? '') && !(await marker('a1').locator('.badge').textContent())?.trim(), `badge is just the icon, count in its label ("${badgeLabel}")`);
 
@@ -186,6 +188,65 @@ try {
   await popup.locator('form').waitFor({ state: 'detached' });
   check((await popup.locator('.tl-body').textContent()) === 'הערה מהחלון.', 'note posted from the popup');
   await popup.close();
+
+  // --- the clicked headline: remembered on click, shown in the popup, posted unless removed ---
+  const clickedPath = `/news/article/clicked${Date.now()}`;
+  const feed = await context.newPage();
+  await feed.goto(`${FIX}/home.html`);
+  await feed.evaluate((href) => {
+    document.addEventListener('click', (e) => e.target.closest('.t') && !e.target.closest('#c-go') && e.preventDefault());
+    document.body.insertAdjacentHTML('afterbegin', `
+      <a class="t" id="c-go" href="${href}?utm_source=x"><span>חדשות</span><h2>לא תאמינו מה קרה בסוף</h2></a>
+      <a class="t" id="c-card" href="${href}-card"><div style="font-size:12px">YNET.CO.IL</div><div style="font-size:17px">הכותרת <b>הגדולה</b> של הכרטיס</div><div style="font-size:14px">תיאור ארוך הרבה יותר מהכותרת, שמופיע מתחתיה באותיות קטנות</div></a>
+      <article><h3>הכותרת של הכרטיס כולו</h3><a class="t" id="c-more" href="${href}-more">קראו עוד</a></article>
+      <a class="t" id="c-short" href="${href}-short">קראו עוד</a>`);
+  }, clickedPath);
+  const remembered = (suffix) => send({ type: 'clickedTitle', urls: [`${FIX}${clickedPath}${suffix}`] }).then((r) => r.data);
+  for (const id of ['c-card', 'c-more', 'c-short']) await feed.locator(`#${id}`).click();
+  await feed.waitForTimeout(300);
+  check((await remembered('-card')) === 'הכותרת הגדולה של הכרטיס', 'link preview: takes the headline, not the longer description');
+  check((await remembered('-more')) === 'הכותרת של הכרטיס כולו', '"Read more" link: takes its card\'s headline');
+  check((await remembered('-short')) === null, '"Read more" link without a card: nothing remembered');
+  await feed.locator('#c-go').click(); // really leaves the page
+  await feed.waitForURL(`**${clickedPath}*`);
+  await feed.waitForTimeout(300);
+  check((await remembered('')) === 'לא תאמינו מה קרה בסוף', 'headline remembered when the click leaves the page');
+  await feed.close();
+
+  const openPopup = async (suffix) => {
+    const p = await context.newPage();
+    await p.addInitScript((url) => {
+      chrome.tabs.query = async () => [{ id: -1, url, title: 'כותרת העמוד' }];
+    }, `${FIX}${clickedPath}${suffix}`);
+    await p.goto(`chrome-extension://${extId}/popup.html`);
+    await p.locator('form button[type=submit]').waitFor();
+    return p;
+  };
+  const postFrom = async (p, body) => {
+    await p.locator('.type-opt').first().click();
+    await p.locator('form textarea').fill(body);
+    await p.locator('form button[type=submit]').click();
+    await p.locator('form').waitFor({ state: 'detached' });
+    await p.close();
+  };
+  const kept = await openPopup('');
+  check((await kept.locator('.clicked-title').textContent()) === 'לא תאמינו מה קרה בסוף', 'popup shows the clicked headline');
+  await kept.screenshot({ path: path.join(os.tmpdir(), 'tldr-e2e-clicked.png') });
+  await postFrom(kept, `נשמרה ${clickedPath}`);
+  const removed = await openPopup('-card');
+  await removed.locator('.clicked .link').click();
+  check((await removed.locator('.clicked').count()) === 0 && (await remembered('-card')) === null, 'removing the headline forgets it');
+  await postFrom(removed, `הוסרה ${clickedPath}`);
+  const { comments: posted } = await (await fetch(`${API}/api/v1/comments?q=${encodeURIComponent(clickedPath)}`)).json();
+  const saved = (word) => posted.find((c) => c.body.startsWith(word));
+  check(saved('נשמרה')?.clickedTitle === 'לא תאמינו מה קרה בסוף', 'clicked headline saved with the note');
+  check(Boolean(saved('הוסרה')) && saved('הוסרה').clickedTitle === null, 'removed headline is not sent');
+  const all = await context.newPage();
+  await all.goto(`${API}/comments/?q=${encodeURIComponent(clickedPath)}`);
+  await all.locator('.comment .article').first().waitFor();
+  check((await all.locator('.comment').allTextContents()).filter((x) => x.includes('לא תאמינו מה קרה בסוף')).length === 1, 'comments page shows the clicked headline');
+  await all.screenshot({ path: path.join(os.tmpdir(), 'tldr-e2e-comments.png') });
+  await all.close();
 
   const signIn = await send({ type: 'signIn', provider: 'dev', devUser: `e2e-${Date.now()}` });
   check(signIn.ok && signIn.data.signedIn, `dev sign-in through identity.launchWebAuthFlow${signIn.ok ? '' : ` (${signIn.error})`}`);

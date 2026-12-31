@@ -186,6 +186,35 @@ async function hashOf(url: string): Promise<string | null> {
   return n ? hashNormalized(n) : null;
 }
 
+// ---------- clicked headlines ----------
+
+/** Only the latest clicks matter: the user comments on an article soon after opening it. */
+const MAX_CLICKED = 200;
+/** url hash → the headline clicked to get there. In session storage: never on disk, gone when the browser closes. */
+type Clicked = Record<string, { title: string; at: number }>;
+
+async function getClicked(): Promise<Clicked> {
+  const { clicked } = (await browser.storage.session.get('clicked')) as { clicked?: Clicked };
+  return clicked ?? {};
+}
+
+let clickedWrite: Promise<unknown> = Promise.resolve();
+/** One change at a time, so clicks in quick succession don't overwrite each other. */
+function changeClicked(change: (clicked: Clicked) => void): Promise<void> {
+  const next = clickedWrite.then(async () => {
+    const clicked = await getClicked();
+    change(clicked);
+    const latest = Object.entries(clicked).sort(([, a], [, b]) => b.at - a.at).slice(0, MAX_CLICKED);
+    await browser.storage.session.set({ clicked: Object.fromEntries(latest) });
+  });
+  clickedWrite = next.catch(() => undefined);
+  return next;
+}
+
+async function hashesOf(urls: string[]): Promise<string[]> {
+  return (await Promise.all(urls.map(hashOf))).filter((h) => h !== null);
+}
+
 // ---------- auth ----------
 
 const PROVIDERS_TTL_MS = 60 * 60_000;
@@ -318,9 +347,24 @@ async function handle(msg: Msg, tabId?: number): Promise<unknown> {
       if (!hash) return { hash: null, article: null, comments: [] };
       return { ...(await api<ArticlePayload>(`/article/${hash}`)), hash };
     }
+    case 'clicked': {
+      const hash = await hashOf(msg.url);
+      if (hash) await changeClicked((clicked) => (clicked[hash] = { title: msg.title, at: Date.now() }));
+      return null;
+    }
+    case 'clickedTitle': {
+      const [clicked, hashes] = await Promise.all([getClicked(), hashesOf(msg.urls)]);
+      const found = hashes.flatMap((h) => clicked[h] ?? []).sort((a, b) => b.at - a.at);
+      return found[0]?.title ?? null;
+    }
+    case 'forgetClicked': {
+      const hashes = await hashesOf(msg.urls);
+      await changeClicked((clicked) => hashes.forEach((h) => delete clicked[h]));
+      return null;
+    }
     case 'post': {
       const res = await api<{ hash: string }>('/comments', {
-        body: { url: msg.url, title: msg.title, type: msg.commentType, body: msg.body },
+        body: { url: msg.url, title: msg.title, clickedTitle: msg.clickedTitle, type: msg.commentType, body: msg.body },
       });
       // Bucket first: saving the hit makes open pages look the article up again.
       await dropBucket(res.hash);

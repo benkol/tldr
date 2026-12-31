@@ -45,6 +45,7 @@ export interface CommentRow {
   anon_id: string | null;
   type: string;
   body: string;
+  clicked_title: string | null;
   up: number;
   down: number;
   score: number;

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { env, exports as workerExports } from 'cloudflare:workers';
 const exports = workerExports as unknown as { default: { fetch(req: Request): Promise<Response> } };
 import { BloomFilter, hashNormalized, normalizeUrl } from '@tldr/shared';
-import type { ArticlePayload, BucketPayload } from '@tldr/shared';
+import type { ArticlePayload, BucketPayload, CommentPage } from '@tldr/shared';
 import { fillArticleLangs, rebuildFilterIfDirty } from '../src/services';
 import type { Env } from '../src/env';
 
@@ -100,6 +100,23 @@ describe('comments', () => {
     expect(mine.data.article?.country).toBe('IL');
     const other = await json<ArticlePayload>(`/article/${hash}`, { device: device() });
     expect(other.data.comments[0].mine).toBe(false);
+  });
+
+  it('keeps the headline each author clicked, until the comment is deleted', async () => {
+    const url = `https://www.ynet.co.il/news/article/clicked${Date.now()}`;
+    const word = `קליק${Date.now()}`;
+    const [a, b] = [device(), device()];
+    const first = await json('/comments', { device: a, body: { url, title: 'כותרת הכתבה', clickedTitle: `  ${word}\n בדף הבית `, type: 'clickbait', body: 'AI' } });
+    expect(first.status).toBe(201);
+    expect((await json('/comments', { device: b, body: { url, title: 'כותרת הכתבה', type: 'clickbait', body: 'AI' } })).status).toBe(201);
+
+    const found = await json<CommentPage>(`/comments?q=${encodeURIComponent(word)}`);
+    expect(found.data.comments.map((c) => [c.article.title, c.clickedTitle])).toEqual([['כותרת הכתבה', `${word} בדף הבית`]]);
+    const stored = () => E.DB.prepare('SELECT clicked_title FROM comments WHERE article_id = (SELECT id FROM articles WHERE url_hash = ?) ORDER BY clicked_title DESC').bind(first.data.hash).all();
+    expect((await stored()).results.map((r) => r.clicked_title)).toEqual([`${word} בדף הבית`, null]);
+
+    expect((await json(`/comments/${first.data.comment.id}`, { method: 'DELETE', device: a })).status).toBe(200);
+    expect((await stored()).results.map((r) => r.clicked_title)).toEqual([null, null]);
   });
 
   it('validates input', async () => {

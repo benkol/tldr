@@ -3,6 +3,7 @@ import {
   DEFAULT_COMMENT_TYPES,
   commentsLabel,
   dirOf,
+  expandShortLink,
   normalizeUrl,
   sameSite,
   sortComments,
@@ -17,6 +18,7 @@ import { el } from '@tldr/shared/dom';
 import { IS_DEV, SITE_BASE, getSettings, isDisabled, langOf, send } from '../lib/client';
 import type { PageInfo, Settings } from '../lib/messages';
 import { COMMENT_CSS, TOKENS, TOKENS_DARK, logoSvg } from '../lib/styles';
+import { clickedHeadline } from '../lib/headline';
 import { MarkerLayer } from '../lib/markers';
 import { renderList } from '../lib/ui';
 
@@ -79,6 +81,16 @@ export default defineContentScript({
     void send({ type: 'auth' }).then((r) => r.ok && r.data && (ctx.signedIn = r.data.signedIn));
     void send({ type: 'pageSeen', url: pageInfo().url });
 
+    // Remember the headline of a clicked link, so a note on that article can say which headline it's about.
+    if (!browser.extension.inIncognitoContext) {
+      const onClick = (e: MouseEvent) => {
+        if (!isDisabled(settings, location.hostname)) rememberClick(e);
+      };
+      window.addEventListener('click', onClick, true);
+      window.addEventListener('auxclick', (e) => e.button === 1 && onClick(e), true);
+      window.addEventListener('contextmenu', onClick, true); // "Open link in new tab"
+    }
+
     const scanner = new Scanner(ctx);
     scanner.scanAll();
 
@@ -124,6 +136,23 @@ function pageInfo(): PageInfo {
   return { url, title };
 }
 
+/** Tell the background which headline was clicked; it stays in the browser unless the user posts a note. */
+function rememberClick(e: MouseEvent) {
+  if (!e.isTrusted) return;
+  const path = e.composedPath().filter((n) => n instanceof Element);
+  if (path.some((n) => n.hasAttribute(HOST_ATTR))) return; // our own badge
+  const a = path.find((n) => n instanceof HTMLAnchorElement);
+  if (!a || !/^https?:/.test(a.href)) return;
+  // Links to this same page ("Jump to comments") don't lead anywhere new.
+  const target = normalizeUrl(a.href);
+  if (target === normalizeUrl(location.href) || target === normalizeUrl(pageInfo().url)) return;
+  const title = clickedHeadline(a);
+  if (title) void send({ type: 'clicked', url: a.href, title });
+}
+
+/** The address a link leads to, as far as the page tells. */
+const linkUrl = (a: HTMLAnchorElement) => expandShortLink(a.href, a.getAttribute('title'));
+
 /** The element inside the link that holds the headline text, so the badge sits right after the words. */
 function headlineElement(a: HTMLAnchorElement): Element {
   let best: Element = a;
@@ -140,7 +169,7 @@ function headlineElement(a: HTMLAnchorElement): Element {
 }
 
 class Scanner {
-  /** anchor → the href it had when it was checked; sites swap a card's link in place, so a new href is checked again */
+  /** anchor → the address it had when it was checked; sites swap a card's link in place, so a new one is checked again */
   private seen = new WeakMap<HTMLAnchorElement, string>();
   private queue = new Set<HTMLAnchorElement>();
   private flushTimer: number | undefined;
@@ -174,11 +203,12 @@ class Scanner {
   scanAll() {
     for (const a of document.querySelectorAll<HTMLAnchorElement>('a[href]')) {
       const before = this.seen.get(a);
-      if (before === a.href) continue;
-      this.seen.set(a, a.href);
+      const url = linkUrl(a);
+      if (before === url) continue;
+      this.seen.set(a, url);
       if (before !== undefined) {
         // Only the tracking params or fragment changed: same article, keep what's there.
-        if (normalizeUrl(before) === normalizeUrl(a.href)) continue;
+        if (normalizeUrl(before) === normalizeUrl(url)) continue;
         this.detach(a);
         this.io.unobserve(a); // observing again reports it even if it's already on screen
       }
@@ -191,7 +221,7 @@ class Scanner {
   recheck() {
     for (const a of document.querySelectorAll<HTMLAnchorElement>('a[href]')) {
       if (this.attached.has(a) || !this.isCandidate(a)) continue;
-      this.seen.set(a, a.href);
+      this.seen.set(a, linkUrl(a));
       this.io.unobserve(a);
       this.io.observe(a);
     }
@@ -212,7 +242,7 @@ class Scanner {
     const text = (a.textContent ?? '').replace(/\s+/g, ' ').trim();
     if (text.length < MIN_TEXT) return false;
     // Links to the page itself (e.g. on the article page) don't need a badge.
-    if (this.selfUrl && normalizeUrl(a.href) === this.selfUrl) return false;
+    if (this.selfUrl && normalizeUrl(linkUrl(a)) === this.selfUrl) return false;
     return true;
   }
 
@@ -228,13 +258,13 @@ class Scanner {
     const anchors = [...this.queue].slice(0, 300);
     anchors.forEach((a) => this.queue.delete(a));
     if (this.queue.size) this.scheduleFlush();
-    const urls = [...new Set(anchors.map((a) => a.href))];
+    const urls = [...new Set(anchors.map(linkUrl))];
     if (!urls.length) return;
     const res = await send({ type: 'lookup', urls });
     if (!res.ok || !res.data) return;
     const byUrl = new Map(res.data.map((h) => [urls[h.i], h]));
     for (const a of anchors) {
-      const hit = byUrl.get(a.href);
+      const hit = byUrl.get(linkUrl(a));
       if (!hit || !a.isConnected) continue;
       this.attached.set(a, { comments: hit.comments, host: null, hash: hit.hash });
       this.render(a);
@@ -266,7 +296,7 @@ class Scanner {
         a.dataset.tldrHover = '1';
         a.addEventListener('mouseenter', () => {
           const e = this.attached.get(a);
-          if (e && this.ctx.settings.mode === 'tooltip') this.popover.hoverOpen(a, this.visible(e.comments), a.href);
+          if (e && this.ctx.settings.mode === 'tooltip') this.popover.hoverOpen(a, this.visible(e.comments), linkUrl(a));
         });
         a.addEventListener('mouseleave', () => this.popover.hoverLeave());
       }
@@ -306,15 +336,15 @@ class Scanner {
     }
     host.addEventListener('click', (e) => {
       stop(e);
-      this.popover.toggle(trigger, this.visible(entry.comments), a.href);
+      this.popover.toggle(trigger, this.visible(entry.comments), linkUrl(a));
     });
     host.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' || e.key === ' ') {
         stop(e);
-        this.popover.toggle(trigger, this.visible(entry.comments), a.href);
+        this.popover.toggle(trigger, this.visible(entry.comments), linkUrl(a));
       }
     });
-    host.addEventListener('mouseenter', () => this.popover.hoverOpen(trigger, this.visible(entry.comments), a.href));
+    host.addEventListener('mouseenter', () => this.popover.hoverOpen(trigger, this.visible(entry.comments), linkUrl(a)));
     host.addEventListener('mouseleave', () => this.popover.hoverLeave());
 
     if (mode === 'inline') headlineElement(a).append(host);

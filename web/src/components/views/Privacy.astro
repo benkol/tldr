@@ -16,18 +16,19 @@ const { lang } = Astro.props;
         <ul>
           <li><strong>הכתובות שאתם גולשים בהן.</strong> התוסף מוריד מדי פעם רשימה דחוסה (Bloom filter) של כל הכתבות שיש עליהן תגובות, ובודק כל קישור בעמוד מול הרשימה במחשב שלכם.</li>
           <li>כשקישור מתאים, התוסף מבקש מהשרת "סל" של כ־1/4096 מכל הכתבות (לפי 3 התווים הראשונים של גיבוב הכתובת), כך שהשרת לא יודע איזה קישור בדיוק ראיתם. התשובות האלו נשמרות במטמון ואינן מזוהות.</li>
+          <li><strong>הכותרות שאתם לוחצים עליהן.</strong> התוסף זוכר בדפדפן את הכותרות האחרונות שלחצתם עליהן (לא בגלישה פרטית), כדי שתוכלו לצרף לתגובה את הכותרת שהביאה אתכם לכתבה. הן נמחקות כשהדפדפן נסגר, ונשלחות רק עם תגובה שאתם מפרסמים.</li>
           <li>לא נשמרות כתובות IP, אין עוגיות מעקב ואין כלי אנליטיקה.</li>
         </ul>
         <h2>מה כן נשמר</h2>
         <ul>
-          <li><strong>תגובות שאתם כותבים</strong> — יחד עם כתובת הכתבה וכותרתה. הן ציבוריות, ומופיעות גם בעמוד <a href="/comments/">כל התגובות</a>.</li>
+          <li><strong>תגובות שאתם כותבים</strong> — יחד עם כתובת הכתבה וכותרתה, והכותרת שלחצתם עליה כדי להגיע אליה. היא מוצגת לפני הפרסום ואפשר להסיר אותה. התגובות ציבוריות, ומופיעות גם בעמוד <a href="/comments/">כל התגובות</a>.</li>
           <li><strong>חשבון</strong> — אם מתחברים עם Google או Facebook, נשמר רק מזהה מגובב (לא אימייל, לא שם, לא תמונה) והכינוי שבחרתם.</li>
           <li><strong>התחברות עם אימייל</strong> — הכתובת משמשת רק כדי לשלוח לכם קוד כניסה, דרך שירות המיילים Resend. אצלנו נשמר רק גיבוב של הכתובת, כך שאי אפשר לשחזר ממנו את הכתובת או לשלוח אליה מיילים נוספים.</li>
           <li><strong>בלי חשבון</strong> — התוסף יוצר מזהה אקראי במכשיר; בשרת נשמר רק הגיבוב שלו, כדי שתוכלו לערוך את התגובות שלכם ולהעביר אותן לחשבון כשתתחברו.</li>
           <li><strong>הצבעות ודיווחים</strong> — כדי למנוע הצבעות כפולות.</li>
         </ul>
         <h2 id="delete-data">מחיקת המידע שלכם</h2>
-        <p>אפשר לערוך ולמחוק כל תגובה בעמוד <a href="/account/">החשבון שלי</a> או מתוך התוסף. מחיקת תגובה מוחקת את הטקסט שלה.</p>
+        <p>אפשר לערוך ולמחוק כל תגובה בעמוד <a href="/account/">החשבון שלי</a> או מתוך התוסף. מחיקת תגובה מוחקת את הטקסט שלה ואת הכותרת שלחצתם עליה.</p>
         <p>כדי למחוק את כל המידע שלכם, כולל חשבון שנפתח עם Google, Facebook או אימייל:</p>
         <ol>
           <li>היכנסו ל<a href="/account/">החשבון שלי</a> והתחברו באותה דרך שבה נרשמתם.</li>
@@ -44,18 +45,19 @@ const { lang } = Astro.props;
         <ul>
           <li><strong>The addresses you browse.</strong> The extension periodically downloads a compact list (a Bloom filter) of every article that has notes, and checks each link on the page against it on your computer.</li>
           <li>When a link matches, the extension asks the server for a "bucket" of about 1/4096 of all articles (by the first 3 characters of the address hash), so the server doesn’t learn which link you saw. These responses are cached and anonymous.</li>
+          <li><strong>The headlines you click.</strong> The extension remembers the last headlines you clicked in your browser (not in private browsing), so you can attach the one that led you to an article to your note. They are erased when the browser closes, and one is sent only with a note you post.</li>
           <li>No IP addresses are stored, no tracking cookies, no analytics.</li>
         </ul>
         <h2>What is stored</h2>
         <ul>
-          <li><strong>Notes you write</strong> — with the article address and its title. They are public, and also appear on the <a href="/en/comments/">All comments</a> page.</li>
+          <li><strong>Notes you write</strong> — with the article address and its title, and the headline you clicked to get there. You see that headline before posting and can remove it. Notes are public, and also appear on the <a href="/en/comments/">All comments</a> page.</li>
           <li><strong>Account</strong> — if you sign in with Google or Facebook, only a hashed identifier is stored (no email, name or picture), plus the nickname you choose.</li>
           <li><strong>Email sign-in</strong> — your address is used only to send you a sign-in code, through the email service Resend. We store only a hash of the address, so it can't be recovered from our data or used to email you again.</li>
           <li><strong>Without an account</strong> — the extension creates a random identifier on your device; the server stores only its hash, so you can edit your notes and move them to an account when you sign in.</li>
           <li><strong>Votes and reports</strong> — to prevent duplicates.</li>
         </ul>
         <h2 id="delete-data">Deleting your data</h2>
-        <p>You can edit and delete any of your notes on the <a href="/en/account/">My account</a> page or from the extension. Deleting a note deletes its text.</p>
+        <p>You can edit and delete any of your notes on the <a href="/en/account/">My account</a> page or from the extension. Deleting a note deletes its text and the headline you clicked.</p>
         <p>To delete all your data, including an account created with Google, Facebook or email:</p>
         <ol>
           <li>Go to <a href="/en/account/">My account</a> and sign in the same way you signed up.</li>

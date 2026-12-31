@@ -1,6 +1,6 @@
 import { t, typeLabel } from '@tldr/shared';
 import { el } from '@tldr/shared/dom';
-import { ApiFail, api, commentTypes, lang, message } from './common';
+import { ApiFail, api, clickedHeadline, commentTypes, lang, message } from './common';
 
 const out = document.getElementById('moderation')!;
 const L = lang();
@@ -16,6 +16,7 @@ interface ReportRow {
   nickname: string | null;
   normalized_url: string;
   title: string | null;
+  clicked_title: string | null;
   reasons: string | null;
 }
 
@@ -53,7 +54,7 @@ async function load() {
             ),
             el('p', { class: 'body', dir: 'auto' }, r.body),
             el('p', { class: 'muted small' }, counts.join(' · ')),
-            el('div', { class: 'article' }, el('a', { href: `https://${r.normalized_url}`, target: '_blank', rel: 'noopener nofollow' }, r.title || r.normalized_url)),
+            el('div', { class: 'article' }, el('a', { href: `https://${r.normalized_url}`, target: '_blank', rel: 'noopener nofollow' }, r.title || r.normalized_url), clickedHeadline(r.clicked_title, r.title)),
             el(
               'div',
               { class: 'actions' },

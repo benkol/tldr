@@ -62,20 +62,21 @@ meRoutes.post('/me/state', async (c) => {
 meRoutes.get('/me/comments', async (c) => {
   const user = requireUser(c, { allowBanned: true });
   const { results } = await c.env.DB.prepare(
-    `SELECT ${COMMENT_SELECT}, c.status, a.normalized_url, a.title, a.domain, a.country
+    `SELECT ${COMMENT_SELECT}, c.status, a.normalized_url, a.title, a.domain, a.country, c.clicked_title
        FROM comments c JOIN articles a ON a.id = c.article_id
        LEFT JOIN users u ON u.id = c.user_id
       WHERE c.user_id = ? AND c.status != 'deleted'
       ORDER BY c.created_at DESC LIMIT 500`,
   )
     .bind(user.id)
-    .all<CommentJoinRow & { status: UserComment['status']; normalized_url: string; title: string | null; domain: string; country: string }>();
+    .all<CommentJoinRow & { status: UserComment['status']; clicked_title: string | null; normalized_url: string; title: string | null; domain: string; country: string }>();
   c.header('Cache-Control', 'no-store');
   return c.json({
     comments: results.map<UserComment>((r) => ({
       ...toPublic(r),
       mine: true,
       status: r.status,
+      clickedTitle: r.clicked_title,
       article: { url: r.normalized_url, title: r.title, domain: r.domain, country: r.country },
     })),
   });
