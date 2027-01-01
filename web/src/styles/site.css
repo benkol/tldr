@@ -216,6 +216,7 @@ p { margin: 0 0 12px; }
 .comment .meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
 .comment .body { margin: 0 0 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .comment .article { font-size: 14px; overflow-wrap: anywhere; }
+.comment .own-title { font-size: 13px; }
 .comment .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
 .score { font-variant-numeric: tabular-nums; }
 

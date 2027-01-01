@@ -30,21 +30,19 @@ export function commentTypes(): Promise<CommentType[]> {
   return typesCache;
 }
 
-/** The headline the author clicked, when it isn't the article's own. */
-export function clickedHeadline(clicked: string | null, title: string | null): HTMLElement | null {
-  if (!clicked || clicked === title) return null;
-  return el('div', { class: 'muted' }, `${t(lang(), 'headlineClicked')}: `, el('bdi', null, clicked));
-}
-
-export function articleLink(c: UserComment): HTMLElement {
+/** Links to the article by the headline the author clicked, since that's what the comment answers; the article's own goes below it when different. */
+export function articleHeadline(article: { url: string; title: string | null; domain?: string }, clicked: string | null): HTMLElement {
+  const { url, title, domain } = article;
   return el(
     'div',
     { class: 'article' },
-    el('a', { href: `https://${c.article.url}`, rel: 'noopener nofollow ugc', target: '_blank', dir: 'auto' }, c.article.title || c.article.url),
-    el('span', { class: 'muted' }, ` · ${c.article.domain}`),
-    clickedHeadline(c.clickedTitle, c.article.title),
+    el('a', { href: `https://${url}`, rel: 'noopener nofollow ugc', target: '_blank', dir: 'auto' }, clicked || title || url),
+    domain ? el('span', { class: 'muted' }, ` · ${domain}`) : null,
+    clicked && title && clicked !== title ? el('div', { class: 'muted own-title' }, `${t(lang(), 'headlineInArticle')}: `, el('bdi', null, title)) : null,
   );
 }
+
+export const articleLink = (c: UserComment): HTMLElement => articleHeadline(c.article, c.clickedTitle);
 
 /** Marks a comment whose author started from an AI answer. */
 export function aiLabel(ai: boolean): HTMLElement | null {

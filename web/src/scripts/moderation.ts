@@ -1,6 +1,6 @@
 import { t, typeLabel } from '@tldr/shared';
 import { el } from '@tldr/shared/dom';
-import { ApiFail, aiLabel, api, clickedHeadline, commentTypes, lang, message } from './common';
+import { ApiFail, aiLabel, api, articleHeadline, commentTypes, lang, message } from './common';
 
 const out = document.getElementById('moderation')!;
 const L = lang();
@@ -56,7 +56,7 @@ async function load() {
             ),
             el('p', { class: 'body', dir: 'auto' }, r.body),
             el('p', { class: 'muted small' }, counts.join(' · ')),
-            el('div', { class: 'article' }, el('a', { href: `https://${r.normalized_url}`, target: '_blank', rel: 'noopener nofollow' }, r.title || r.normalized_url), clickedHeadline(r.clicked_title, r.title)),
+            articleHeadline({ url: r.normalized_url, title: r.title }, r.clicked_title),
             el(
               'div',
               { class: 'actions' },
