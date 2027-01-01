@@ -69,6 +69,29 @@ Official extension of the אמ;לק Facebook page. Website: https://tldr.benkol.
 **Official URL / homepage:** https://tldr.benkol.com
 **Support URL:** https://github.com/benkol/tldr/issues
 
+## What's new in 2.1.0
+
+Firefox and Edge ask for this; Chrome doesn't.
+
+Hebrew:
+```
+• תשובות AI (כבוי כברירת מחדל): חברו Gemini,‏ OpenRouter,‏ OpenAI,‏ Claude או Grok בהגדרות, ולחיצה על ✨ תציע תשובה מתוך הכתבה. אתם בודקים ומפרסמים, והתגובה מסומנת ״בעזרת AI״
+• הכותרת שלחצתם עליה מצורפת לתגובה, ואפשר להסיר אותה לפני הפרסום
+• זיהוי כתבות גם בקישורים מקוצרים ב־X
+```
+
+English:
+```
+• AI answers (off by default): connect Gemini, OpenRouter, OpenAI, Claude or Grok in Settings, and ✨ suggests an answer from the article. You check it and post it, and the note is marked "With AI"
+• The headline you clicked is added to your note, and you can remove it before posting
+• Articles are recognized behind shortened links on X
+```
+
+Notes for reviewers:
+```
+The AI feature is optional and off by default. To test it: open Settings, choose Gemini under "AI answers", paste a free key from https://aistudio.google.com/apikey and click Connect. Then open a news article, click the extension's icon and click the sparkle button in the text box. The headline and article text go directly from the browser to the chosen service, only on that click.
+```
+
 ## Privacy practices tab
 
 **Single purpose:**

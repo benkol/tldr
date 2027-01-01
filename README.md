@@ -26,6 +26,7 @@ scripts           icons, dev seed data, end-to-end test, fixtures
   - Email sign-in sends a 6-digit code and a one-click link through [Resend](https://resend.com). Only `HMAC(email:<address>)` is stored. Codes last 15 minutes, lock after 5 wrong tries, and are limited to 5 per address per hour. Sending stops at `EMAIL_DAILY_CAP` (default 95) per 24 hours, to stay inside Resend's free 100/day.
   - The server tells clients which sign-in buttons to show (`/api/v1/auth/providers`): a provider appears once its secrets are set, unless it's listed in `HIDDEN_PROVIDERS` in `wrangler.jsonc`.
   - When you sign in, that device's anonymous notes move to your account.
+- **AI answers (off by default):** a button in the popup reads the open article and suggests a note, through the user's own Gemini, OpenRouter, OpenAI, Claude or Grok account (`extension/lib/ai`). The browser calls the service directly; the article and the key never reach our server. The user picks the type and posts, and a note that started from an answer is labelled "With AI".
 - **Sorting:** net score (helpful − not helpful), then newest first.
 - **Leaderboards:** net votes on a user's notes, per country of the news site (`packages/shared/src/country.ts`), plus a worldwide board.
 - **Moderation:**
