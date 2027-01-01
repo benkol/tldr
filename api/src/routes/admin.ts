@@ -16,7 +16,7 @@ adminRoutes.use('/admin/*', async (c, next) => {
 adminRoutes.get('/admin/reports', async (c) => {
   const { results } = await c.env.DB.prepare(
     `SELECT c.id, c.type, c.body, c.status, c.score, c.reports, c.created_at, c.user_id, c.anon_id,
-            c.clicked_title, u.nickname, a.normalized_url, a.title,
+            c.clicked_title, c.ai, u.nickname, a.normalized_url, a.title,
             (SELECT group_concat(r.reason) FROM reports r WHERE r.comment_id = c.id AND r.resolved = 0) AS reasons
        FROM comments c
        JOIN articles a ON a.id = c.article_id

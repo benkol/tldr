@@ -46,6 +46,11 @@ export function articleLink(c: UserComment): HTMLElement {
   );
 }
 
+/** Marks a comment whose author started from an AI answer. */
+export function aiLabel(ai: boolean): HTMLElement | null {
+  return ai ? el('span', { class: 'ai-label', title: t(lang(), 'aiLabelHint') }, t(lang(), 'aiLabel')) : null;
+}
+
 export function commentMeta(c: UserComment, types: CommentType[], extra: Array<Node | string> = []): HTMLElement {
   const L = lang();
   const color = types.find((x) => x.code === c.type)?.color;
@@ -53,6 +58,7 @@ export function commentMeta(c: UserComment, types: CommentType[], extra: Array<N
     'div',
     { class: 'meta' },
     el('span', { class: `chip ${c.type}`, style: color ? { background: color } : undefined }, typeLabel(L, c.type, types)),
+    aiLabel(c.ai),
     el('span', { class: 'score', title: `▲ ${c.up} ▼ ${c.down}` }, `${t(L, 'score')}: ${c.score}`),
     el('span', null, '·'),
     el('time', { datetime: new Date(c.createdAt).toISOString() }, timeAgo(c.createdAt, L)),

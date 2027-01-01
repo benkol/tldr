@@ -26,8 +26,9 @@ Description:
 • התחברו עם Google או עם אימייל כדי להצביע ולשמור את התגובות שלכם בחשבון
 • שלוש תצוגות: סימן ליד הקישור, שורה מתחת לקישור, או רק במעבר עכבר
 • עברית ואנגלית, אפשר לכבות באתרים מסוימים
+• לא חובה: חברו Gemini,‏ OpenRouter,‏ OpenAI,‏ Claude או Grok עם חשבון משלכם, ולחיצה אחת תציע תשובה מתוך הכתבה. אתם בודקים ומפרסמים, והתגובה מסומנת ״בעזרת AI״
 
-פרטיות: התוסף לא שולח לשרת את הכתובות שאתם גולשים בהן. רשימה מקוצרת של הכתבות שיש להן תגובות נשמרת במחשב שלכם, וההתאמה נעשית אצלכם. רק כשיש התאמה התוסף מבקש מהשרת קבוצה שלמה של כתבות (אחת מתוך 4,096 קבוצות), כך שהשרת לא יודע איזה קישור ראיתם.
+פרטיות: התוסף לא שולח לשרת את הכתובות שאתם גולשים בהן. רשימה מקוצרת של הכתבות שיש להן תגובות נשמרת במחשב שלכם, וההתאמה נעשית אצלכם. רק כשיש התאמה התוסף מבקש מהשרת קבוצה שלמה של כתבות (אחת מתוך 4,096 קבוצות), כך שהשרת לא יודע איזה קישור ראיתם. תשובות AI כבויות כברירת מחדל; אם הפעלתם אותן, הכותרת וטקסט הכתבה נשלחים ישירות לשירות שבחרתם, רק כשאתם לוחצים על הכפתור.
 
 התוסף הרשמי של דף הפייסבוק אמ;לק. האתר: https://tldr.benkol.com
 ```
@@ -48,8 +49,9 @@ Next to every link to an article that has notes, you'll see a small ; mark — i
 • Sign in with Google or email to vote and keep your notes in your account
 • Three display modes: a mark next to the link, a line under it, or on hover only
 • Hebrew and English, and you can turn it off on any site
+• Optional: connect Gemini, OpenRouter, OpenAI, Claude or Grok with your own account, and one click suggests an answer from the article. You check it and post it, and the note is marked "With AI"
 
-Privacy: the extension never sends the addresses you browse to the server. A compact list of articles that have notes is kept on your computer and matching happens there. Only on a match does it ask the server for a whole group of articles (one of 4,096 groups), so the server never learns which link you saw.
+Privacy: the extension never sends the addresses you browse to the server. A compact list of articles that have notes is kept on your computer and matching happens there. Only on a match does it ask the server for a whole group of articles (one of 4,096 groups), so the server never learns which link you saw. AI answers are off by default; if you turn them on, the headline and the article's text go directly to the service you chose, only when you click the button.
 
 Official extension of the אמ;לק Facebook page. Website: https://tldr.benkol.com/en/
 ```
@@ -76,20 +78,20 @@ Shows community-written notes that explain clickbait and misleading headlines ne
 
 **Permission justifications:**
 
-- `storage`: Saves the user's settings, sign-in session, an anonymous device ID for notes written without signing in, and the cached list of articles that have notes. Also keeps the headlines of recently clicked links in memory until the browser closes, so the user can attach one to a note.
+- `storage`: Saves the user's settings, sign-in session, the chosen AI service, an anonymous device ID for notes written without signing in, and the cached list of articles that have notes. Also keeps the headlines of recently clicked links in memory until the browser closes, so the user can attach one to a note.
 - `alarms`: Refreshes the cached list of articles that have notes every 15 minutes.
-- `identity`: Signs the user in with Google through chrome.identity.launchWebAuthFlow.
+- `identity`: Signs the user in with Google through chrome.identity.launchWebAuthFlow. Also used if the user chooses to connect an OpenRouter account for AI answers.
 - `activeTab`: When the user opens the popup, reads the current tab's address and title so they can read or write a note about that article.
 - Host permission `https://tldr.benkol.com/*`: The extension's own server, for loading notes, posting, voting and sign-in.
-- Content script on all sites: Finds links on the page and shows the note mark next to links to articles that have notes. Matching is done locally against a downloaded filter; page addresses are not sent to the server. When a link is clicked, its headline is remembered in the browser, and is sent only if the user posts a note about that article and keeps the headline.
+- Content script on all sites: Finds links on the page and shows the note mark next to links to articles that have notes. Matching is done locally against a downloaded filter; page addresses are not sent to the server. When a link is clicked, its headline is remembered in the browser, and is sent only if the user posts a note about that article and keeps the headline. If the user connected an AI service and clicks the AI button, reads the article's text from the open page and sends it with the headline to that service (Google Gemini, OpenRouter, OpenAI, Anthropic or xAI) to suggest a note.
 
 **Remote code:** No, I am not using remote code. (All scripts are in the package; the server only returns JSON data.)
 
 **Data usage — what the extension collects:**
 
 - [x] Personally identifiable information — only an email address, and only if the user chooses email sign-in. It is used once to send the sign-in code and is not stored (only a one-way hash is kept).
-- [x] Authentication information — the sign-in session token.
-- [x] Website content — the address and title of an article, and the headline the user clicked to reach it, only when the user writes a note about it.
+- [x] Authentication information — the sign-in session token. Also the user's own API key for an AI service, if they connect one: it is kept in the browser and sent only to that service.
+- [x] Website content — the address and title of an article, and the headline the user clicked to reach it, only when the user writes a note about it. Also the article's text and headline, sent directly to the AI service the user connected, only when they click the AI button (off by default).
 - [ ] Health, Financial, Personal communications, Location, Web history, User activity: not collected.
 
 **Certify all three:** not sold to third parties; not used for purposes unrelated to the single purpose; not used for creditworthiness or lending.

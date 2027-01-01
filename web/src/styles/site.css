@@ -210,6 +210,7 @@ p { margin: 0 0 12px; }
 .chip { display: inline-block; font-size: 12px; font-weight: 600; padding: 1px 9px; border-radius: 999px; color: #fff; background: var(--bronze); }
 .chip.clickbait { background: var(--clickbait); }
 .chip.misleading { background: var(--misleading); }
+.ai-label { font-size: 12px; padding: 0 8px; border: 1px solid var(--line); border-radius: 999px; }
 .comment { padding: 14px 0; border-top: 1px solid var(--line); }
 .comment:first-child { border-top: 0; }
 .comment .meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); margin-bottom: 4px; }

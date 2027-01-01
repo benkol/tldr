@@ -21,11 +21,18 @@ const { lang } = Astro.props;
         </ul>
         <h2>מה כן נשמר</h2>
         <ul>
-          <li><strong>תגובות שאתם כותבים</strong> — יחד עם כתובת הכתבה וכותרתה, והכותרת שלחצתם עליה כדי להגיע אליה. היא מוצגת לפני הפרסום ואפשר להסיר אותה. התגובות ציבוריות, ומופיעות גם בעמוד <a href="/comments/">כל התגובות</a>.</li>
+          <li><strong>תגובות שאתם כותבים</strong> — יחד עם כתובת הכתבה וכותרתה, והכותרת שלחצתם עליה כדי להגיע אליה. היא מוצגת לפני הפרסום ואפשר להסיר אותה. אם התחלתם מתשובה שהציע AI, נשמר גם זה, והתגובה מסומנת ״בעזרת AI״. התגובות ציבוריות, ומופיעות גם בעמוד <a href="/comments/">כל התגובות</a>.</li>
           <li><strong>חשבון</strong> — אם מתחברים עם Google או Facebook, נשמר רק מזהה מגובב (לא אימייל, לא שם, לא תמונה) והכינוי שבחרתם.</li>
           <li><strong>התחברות עם אימייל</strong> — הכתובת משמשת רק כדי לשלוח לכם קוד כניסה, דרך שירות המיילים Resend. אצלנו נשמר רק גיבוב של הכתובת, כך שאי אפשר לשחזר ממנו את הכתובת או לשלוח אליה מיילים נוספים.</li>
           <li><strong>בלי חשבון</strong> — התוסף יוצר מזהה אקראי במכשיר; בשרת נשמר רק הגיבוב שלו, כדי שתוכלו לערוך את התגובות שלכם ולהעביר אותן לחשבון כשתתחברו.</li>
           <li><strong>הצבעות ודיווחים</strong> — כדי למנוע הצבעות כפולות.</li>
+        </ul>
+        <h2 id="ai">תשובות AI (כבוי כברירת מחדל)</h2>
+        <p>אפשר לחבר לתוסף שירות AI — Gemini של Google, ‏OpenRouter, ‏OpenAI, ‏Claude של Anthropic או Grok של xAI — עם חשבון משלכם, כדי שיציע תשובה מתוך הכתבה.</p>
+        <ul>
+          <li><strong>מה נשלח ומתי</strong> — רק כשאתם לוחצים על כפתור ה־AI, הכותרת וטקסט הכתבה הפתוחה נשלחים מהדפדפן ישירות לשירות שבחרתם. הם לא עוברים דרך השרת שלנו, ואנחנו לא שולחים לשירות את כתובת הכתבה או פרטים על החשבון שלכם באמ;לק.</li>
+          <li><strong>המפתח</strong> — גם זה שנוצר בהתחברות ל־OpenRouter נשמר רק בדפדפן שלכם ונשלח רק לשירות שלו. אפשר להסיר אותו בהגדרות, והסרת התוסף מוחקת אותו.</li>
+          <li><strong>מה השירות עושה במידע</strong> — נקבע במדיניות הפרטיות שלו: <a href="https://aistudio.google.com/docs/terms">Gemini</a>, <a href="https://openrouter.ai/privacy">OpenRouter</a>, <a href="https://openai.com/policies/privacy-policy/">OpenAI</a>, <a href="https://www.anthropic.com/legal/privacy">Anthropic</a>, <a href="https://x.ai/legal/privacy-policy">xAI</a>. ‏OpenRouter מעבירה את הבקשה לחברה שמפעילה את המודל, ומי שמפעיל מודל חינמי עשוי להשתמש במידע לאימון. בשימוש החינמי ב־Gemini, ‏Google משתמשת במידע לשיפור המוצרים שלה.</li>
         </ul>
         <h2 id="delete-data">מחיקת המידע שלכם</h2>
         <p>אפשר לערוך ולמחוק כל תגובה בעמוד <a href="/account/">החשבון שלי</a> או מתוך התוסף. מחיקת תגובה מוחקת את הטקסט שלה ואת הכותרת שלחצתם עליה.</p>
@@ -50,11 +57,18 @@ const { lang } = Astro.props;
         </ul>
         <h2>What is stored</h2>
         <ul>
-          <li><strong>Notes you write</strong> — with the article address and its title, and the headline you clicked to get there. You see that headline before posting and can remove it. Notes are public, and also appear on the <a href="/en/comments/">All comments</a> page.</li>
+          <li><strong>Notes you write</strong> — with the article address and its title, and the headline you clicked to get there. You see that headline before posting and can remove it. If you started from an answer suggested by AI, that is stored too, and the note is marked “With AI”. Notes are public, and also appear on the <a href="/en/comments/">All comments</a> page.</li>
           <li><strong>Account</strong> — if you sign in with Google or Facebook, only a hashed identifier is stored (no email, name or picture), plus the nickname you choose.</li>
           <li><strong>Email sign-in</strong> — your address is used only to send you a sign-in code, through the email service Resend. We store only a hash of the address, so it can't be recovered from our data or used to email you again.</li>
           <li><strong>Without an account</strong> — the extension creates a random identifier on your device; the server stores only its hash, so you can edit your notes and move them to an account when you sign in.</li>
           <li><strong>Votes and reports</strong> — to prevent duplicates.</li>
+        </ul>
+        <h2 id="ai">AI answers (off by default)</h2>
+        <p>You can connect an AI service to the extension — Google’s Gemini, OpenRouter, OpenAI, Anthropic’s Claude or xAI’s Grok — with your own account, so it can suggest an answer from the article.</p>
+        <ul>
+          <li><strong>What is sent, and when</strong> — only when you click the AI button, the headline and the text of the open article are sent from your browser directly to the service you chose. They don’t pass through our server, and we don’t send the service the article’s address or anything about your TL;DR account.</li>
+          <li><strong>The key</strong> — including the one created when you sign in to OpenRouter — is kept only in your browser and sent only to its own service. You can remove it in Settings, and removing the extension deletes it.</li>
+          <li><strong>What the service does with the data</strong> — is set by its own terms: <a href="https://aistudio.google.com/docs/terms">Gemini</a>, <a href="https://openrouter.ai/privacy">OpenRouter</a>, <a href="https://openai.com/policies/privacy-policy/">OpenAI</a>, <a href="https://www.anthropic.com/legal/privacy">Anthropic</a>, <a href="https://x.ai/legal/privacy-policy">xAI</a>. OpenRouter passes the request to the company that runs the model, and whoever runs a free model may train on the data. With free use of Gemini, Google uses the data to improve its products.</li>
         </ul>
         <h2 id="delete-data">Deleting your data</h2>
         <p>You can edit and delete any of your notes on the <a href="/en/account/">My account</a> page or from the extension. Deleting a note deletes its text and the headline you clicked.</p>

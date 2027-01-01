@@ -31,6 +31,7 @@ export const COMMENT_CSS = `
 .tl-item:first-child { border-top: 0; }
 .tl-meta { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--tl-muted); margin-bottom: 4px; flex-wrap: wrap; }
 .tl-chip { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 999px; color: #fff; background: var(--tl-bronze); }
+.tl-ai { font-size: 11px; padding: 0 7px; border: 1px solid var(--tl-line); border-radius: 999px; }
 .tl-body { font-size: 14px; line-height: 1.5; color: var(--tl-ink); margin: 0 0 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .tl-actions { display: flex; align-items: center; gap: 6px; font-size: 12px; }
 .tl-btn { font: inherit; font-size: 12px; display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px;

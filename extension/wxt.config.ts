@@ -24,7 +24,8 @@ export default defineConfig({
             gecko: {
               id: 'tldr@benkol.com',
               strict_min_version: '115.0',
-              data_collection_permissions: { required: ['authenticationInfo', 'websiteActivity'] },
+              // The optional one is asked for when the user connects an AI service (lib/ai/consent.ts).
+              data_collection_permissions: { required: ['authenticationInfo', 'websiteActivity'], optional: ['websiteContent'] },
             },
           },
         }

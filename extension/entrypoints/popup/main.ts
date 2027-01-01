@@ -1,6 +1,8 @@
 import { browser } from '#imports';
 import { MAX_BODY, commentsLabel, dirOf, t, typeLabel, type CommentType, type Lang, type ViewerComment } from '@tldr/shared';
-import { clear, el } from '@tldr/shared/dom';
+import { clear, el, icon } from '@tldr/shared/dom';
+import { aiReady, answer } from '../../lib/ai';
+import { aiErrorText } from '../../lib/ai/errors';
 import { SITE_BASE, getSettings, isDisabled, langOf, openAccount, saveSettings, send, siteUrl } from '../../lib/client';
 import type { AuthState, PageInfo, Settings } from '../../lib/messages';
 import { COMMENT_CSS, logoSvg } from '../../lib/styles';
@@ -18,6 +20,7 @@ let tabHost = '';
 let tabUrl = '';
 /** The headline the user clicked to get here; posted with the note unless they remove it. */
 let clickedTitle: string | null = null;
+let hasAi = false;
 
 async function pageInfo(): Promise<PageInfo | null> {
   const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
@@ -77,6 +80,56 @@ function clickedBox(): HTMLElement {
   return box;
 }
 
+/**
+ * The button in the corner of the text box that fills it with an AI answer, and the line under it.
+ * `used`: the text started from such an answer, even if the user changed it since.
+ */
+/** `onBusy` runs when the AI starts and stops working; the box is locked in between. */
+function aiFill(textarea: HTMLTextAreaElement, onBusy: () => void): { button: HTMLElement; status: HTMLElement; used(): boolean } {
+  let used = false;
+  const status = el('p', { class: 'ai-status muted', role: 'status' });
+  const show = (cls: string, ...content: Array<Node | string>) => {
+    status.className = `ai-status ${cls}`;
+    status.replaceChildren(...content);
+  };
+  const setText = (text: string) => {
+    textarea.value = text;
+    textarea.dispatchEvent(new Event('input'));
+  };
+  textarea.addEventListener('input', () => {
+    if (textarea.value.trim()) return;
+    used = false;
+    status.replaceChildren();
+  });
+  const button = el('button', { class: 'ai-btn', type: 'button', title: t(lang, 'aiFill'), 'aria-label': t(lang, 'aiFill') }, icon('sparkle'));
+  button.addEventListener('click', async () => {
+    const setBusy = (busy: boolean) => {
+      button.disabled = textarea.disabled = busy;
+      onBusy();
+    };
+    setBusy(true);
+    show('muted', t(lang, 'aiWorking'));
+    try {
+      const text = await answer(settings, clickedTitle ?? page?.title ?? '');
+      const before = { text: textarea.value, used };
+      setText(text);
+      used = true;
+      const undo = el('button', { class: 'link', type: 'button' }, t(lang, 'aiUndo'));
+      undo.addEventListener('click', () => {
+        setText(before.text);
+        used = before.used;
+        status.replaceChildren();
+        textarea.focus();
+      });
+      show('muted', t(lang, 'aiCheckIt'), ' ', undo);
+    } catch (e) {
+      show('error', aiErrorText(lang, e));
+    }
+    setBusy(false);
+  });
+  return { button, status, used: () => used };
+}
+
 function composeForm(existing: ViewerComment | null, onDone: () => void): HTMLElement {
   const name = `type-${Math.random().toString(36).slice(2)}`;
   const options = types.map((tp) => {
@@ -95,10 +148,11 @@ function composeForm(existing: ViewerComment | null, onDone: () => void): HTMLEl
   const updateCounter = () => (counter.textContent = t(lang, 'charsLeft', { n: MAX_BODY - [...textarea.value].length }));
   textarea.addEventListener('input', updateCounter);
   updateCounter();
+  const ai = hasAi ? aiFill(textarea, () => updateSubmit()) : null;
   const status = el('p', { class: 'muted', role: 'status', style: { margin: '6px 0 0' } });
   const submit = el('button', { class: 'primary', type: 'submit' }, existing ? t(lang, 'save') : t(lang, 'submit'));
   let sending = false;
-  const updateSubmit = () => (submit.disabled = sending || !options.some((o) => o.input.checked));
+  const updateSubmit = () => (submit.disabled = sending || textarea.disabled || !options.some((o) => o.input.checked));
   options.forEach((o) => o.input.addEventListener('change', updateSubmit));
   updateSubmit();
 
@@ -108,7 +162,8 @@ function composeForm(existing: ViewerComment | null, onDone: () => void): HTMLEl
     clickedTitle && !existing ? clickedBox() : null,
     el('div', { class: 'muted' }, t(lang, 'chooseType')),
     el('div', { class: 'types', role: 'radiogroup', 'aria-label': t(lang, 'chooseType') }, radios),
-    textarea,
+    ai ? el('div', { class: 'ai-box' }, textarea, ai.button) : textarea,
+    ai?.status,
     el(
       'div',
       { class: 'row' },
@@ -129,8 +184,8 @@ function composeForm(existing: ViewerComment | null, onDone: () => void): HTMLEl
     sending = true;
     updateSubmit();
     const res = existing
-      ? await send({ type: 'edit', id: existing.id, commentType: type, body, url: page.url })
-      : await send({ type: 'post', url: page.url, title: page.title, clickedTitle, commentType: type, body });
+      ? await send({ type: 'edit', id: existing.id, commentType: type, body, ai: ai?.used(), url: page.url })
+      : await send({ type: 'post', url: page.url, title: page.title, clickedTitle, commentType: type, body, ai: ai?.used() });
     sending = false;
     updateSubmit();
     if (!res.ok) {
@@ -260,8 +315,9 @@ function accountLine(): HTMLElement {
 (async () => {
   settings = await getSettings();
   lang = langOf(settings);
-  const [p, tp, au] = await Promise.all([pageInfo(), send({ type: 'commentTypes' }), send({ type: 'auth' })]);
+  const [p, tp, au, ready] = await Promise.all([pageInfo(), send({ type: 'commentTypes' }), send({ type: 'auth' }), aiReady(settings)]);
   page = p;
+  hasAi = ready;
   clickedTitle = (await send({ type: 'clickedTitle', urls: clickedUrls() })).data ?? null;
   types = tp.data ?? [];
   auth = au.data ?? auth;

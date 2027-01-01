@@ -1,6 +1,6 @@
 import { t, typeLabel } from '@tldr/shared';
 import { el } from '@tldr/shared/dom';
-import { ApiFail, api, clickedHeadline, commentTypes, lang, message } from './common';
+import { ApiFail, aiLabel, api, clickedHeadline, commentTypes, lang, message } from './common';
 
 const out = document.getElementById('moderation')!;
 const L = lang();
@@ -17,6 +17,7 @@ interface ReportRow {
   normalized_url: string;
   title: string | null;
   clicked_title: string | null;
+  ai: number;
   reasons: string | null;
 }
 
@@ -48,6 +49,7 @@ async function load() {
               'div',
               { class: 'meta' },
               el('span', { class: `chip ${r.type}` }, typeLabel(L, r.type, types)),
+              aiLabel(r.ai === 1),
               el('bdi', null, r.nickname ?? t(L, 'anonymous')),
               el('span', null, `· ${t(L, 'reports')}: ${r.reports}`),
               r.status === 'hidden' ? el('span', { class: 'chip', style: { background: 'var(--muted)' } }, t(L, 'status_hidden')) : null,

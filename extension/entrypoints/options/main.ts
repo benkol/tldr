@@ -2,6 +2,7 @@ import { dirOf, t, type Lang } from '@tldr/shared';
 import { clear, el } from '@tldr/shared/dom';
 import { getSettings, langOf, saveSettings, send } from '../../lib/client';
 import { renderAccount } from '../../lib/account';
+import { renderAi } from '../../lib/ai/settings';
 import type { AuthState, DisplayMode, Settings } from '../../lib/messages';
 import { logoSvg } from '../../lib/styles';
 
@@ -66,6 +67,7 @@ function render() {
       el('div', { class: 'field' }, el('span', { class: 'title', style: { display: 'block', fontWeight: '600', marginBottom: '6px' } }, t(lang, 'displayMode')), modeRadios),
       el('div', { class: 'field' }, el('label', { class: 'title', for: 'min' }, t(lang, 'minScore')), minScore),
       el('div', { class: 'field' }, el('label', { class: 'title', for: 'sites' }, t(lang, 'disabledSites')), sites),
+      renderAi(lang, settings.ai, (ai) => save({ ai })),
       el('hr'),
       el('h2', { id: 'account' }, t(lang, 'account')),
       renderAccount(lang, auth, (a) => {

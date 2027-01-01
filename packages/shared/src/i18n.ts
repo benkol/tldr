@@ -70,6 +70,62 @@ const he = {
   myComments: 'התגובות שלי',
   account: 'חשבון',
   privacyNote: 'אמ;לק לא שולח לשרת את הכתובות שאתם גולשים בהן. הבדיקה נעשית במחשב שלכם.',
+  // AI answers
+  aiTitle: 'תשובות AI',
+  aiOff: 'כבוי',
+  aiIntro: 'כפתור בתיבת התגובה שקורא את הכתבה ומציע תשובה. אתם בודקים אותה, בוחרים את סוג הכותרת ומפרסמים.',
+  aiHowKey: 'איך יוצרים מפתח?',
+  aiHowSignIn: 'איך מתחברים?',
+  // Steps: one per line, with [text](address) links. Button names stay in English, as on the services' sites.
+  aiStepsGemini: `פותחים את [Google AI Studio](https://aistudio.google.com/apikey) ומתחברים עם חשבון Google.
+מאשרים את התנאים, אם מופיעים. לפעמים כבר מחכה שם מפתח מוכן.
+אם אין מפתח, לוחצים על ״Create API key״. לא צריך כרטיס אשראי.
+מעתיקים את המפתח, מדביקים אותו כאן ולוחצים על ״חיבור״.`,
+  aiStepsOpenRouter: `לוחצים על ״התחברות עם OpenRouter״. נפתח חלון של OpenRouter.
+מתחברים או פותחים חשבון. לא צריך לקנות קרדיט.
+מאשרים את החיבור. מגבלת ההוצאה המוצעת היא דולר אחד, ואפשר לשנות אותה.
+החלון נסגר והתוסף מחובר. אם מופיעה הודעה שהגדרות הפרטיות חוסמות את המודל, מאפשרים מודלים חינמיים ב[הגדרות הפרטיות](https://openrouter.ai/settings/privacy).`,
+  aiStepsOpenAi: `מתחברים ל[אתר המפתחים של OpenAI](https://platform.openai.com/api-keys). ייתכן שתתבקשו לאמת מספר טלפון.
+מוודאים שיש קרדיט ב[עמוד החיוב](https://platform.openai.com/settings/organization/billing/overview). החיוב נפרד מהמנוי ל־ChatGPT.
+ב[עמוד המפתחות](https://platform.openai.com/api-keys) יוצרים מפתח חדש ומעתיקים אותו מיד.
+מדביקים את המפתח כאן ולוחצים על ״חיבור״.`,
+  aiStepsClaude: `מתחברים ל־[Claude Console](https://platform.claude.com/keys/api-keys). זה חשבון נפרד מ־claude.ai.
+מוודאים שיש קרדיט ב[עמוד החיוב](https://platform.claude.com/settings/billing).
+ב[עמוד המפתחות](https://platform.claude.com/keys/api-keys) לוחצים על ״Create key״. אם מוצעות דרכי חיבור אחרות, בוחרים ״Somewhere else״.
+תחת ״Scope״ בוחרים סביבת עבודה (workspace), ולא ״Organization״.
+מעתיקים את המפתח מיד, כי הוא מוצג פעם אחת. מדביקים אותו כאן ולוחצים על ״חיבור״.`,
+  aiStepsGrok: `מתחברים ל־[Grok Console](https://console.x.ai). החיוב נפרד מהמנוי ל־Grok.
+קונים קרדיט ב[עמוד החיוב](https://console.x.ai/team/default/billing).
+יוצרים מפתח ב[עמוד המפתחות](https://console.x.ai/team/default/api-keys) ומעתיקים אותו.
+מדביקים את המפתח כאן ולוחצים על ״חיבור״.`,
+  aiKey: 'מפתח {name}',
+  aiSignIn: 'התחברות עם {name}',
+  aiSigningIn: 'ממשיכים בחלון שנפתח…',
+  aiKeyConnect: 'חיבור',
+  aiKeyReady: '{name} מחובר.',
+  aiKeyWorks: 'המפתח עובד.',
+  aiKeyTest: 'בדיקה',
+  aiKeyRemove: 'הסרת המפתח',
+  aiChecking: 'בודק…',
+  aiPrivacy: 'המפתח נשמר רק בדפדפן הזה. בלחיצה על הכפתור, הכותרת וטקסט הכתבה נשלחים ישירות אל {company}, ולא אלינו.',
+  aiNoteGemini: 'המפתח חינמי. בשימוש החינמי יש מגבלה יומית, ו־Google משתמשת במידע לשיפור המוצרים שלה. לפי התנאים של Google, השימוש מגיל 18, ובאירופה ובבריטניה צריך להפעיל תשלום.',
+  aiNotePaid: 'השימוש בתשלום, לפי החשבון שלכם בשירות. מנוי רגיל לצ׳אט לא תמיד כולל אותו. עדיין לא בדקנו את התשובות בעברית.',
+  aiNoteOpenRouter: 'בלי להעתיק מפתח, ומגיל 18. בלי קרדיט בחשבון משתמשים במודל חינמי, עד 50 תשובות ביום, ומי שמפעיל אותו עשוי להשתמש במידע. אם קניתם קרדיט, התשובות מגיעות מ־Gemini ועולות בערך עשירית סנט כל אחת. בבדיקה שלנו המודל החינמי ענה טוב בעברית, אבל לאט יותר, ולפעמים הוא עמוס.',
+  aiFill: 'הצעת תשובה עם AI',
+  aiWorking: 'ה־AI קורא את הכתבה וחושב…',
+  aiCheckIt: 'נכתב על ידי AI. בדקו לפני הפרסום. התגובה תסומן ״בעזרת AI״.',
+  aiLabel: 'בעזרת AI',
+  aiLabelHint: 'הכותב/ת התחיל/ה מתשובה שהציע AI.',
+  aiUndo: 'ביטול השינוי',
+  aiBadKey: 'המפתח לא התקבל. בדקו שהועתק במלואו, או התחברו מחדש בהגדרות.',
+  aiLimit: 'הגעתם למגבלת השימוש ב־AI, או שנגמר הקרדיט בחשבון.',
+  aiBusy: 'שירות ה־AI עמוס. נסו שוב בעוד רגע.',
+  aiOffline: 'אין חיבור לשירות ה־AI.',
+  aiNotSignedIn: 'ההתחברות לא הושלמה. נסו שוב.',
+  aiDataPolicy: 'הגדרות הפרטיות בחשבון OpenRouter חוסמות את המודל. אפשר לשנות אותן ב־openrouter.ai/settings/privacy.',
+  aiNoPage: 'לא הצלחנו לקרוא את העמוד. רעננו אותו ונסו שוב.',
+  aiNoArticle: 'לא נמצא מספיק טקסט בעמוד. אולי הכתבה למנויים בלבד.',
+  aiNoAnswer: 'ה־AI לא מצא תשובה בכתבה.',
   // website
   headlineClicked: 'הכותרת שהובילה לכתבה',
   navHome: 'ראשי',
@@ -221,6 +277,60 @@ const en: Strings = {
   myComments: 'My comments',
   account: 'Account',
   privacyNote: "TL;DR never sends the addresses you browse to the server. Matching happens on your computer.",
+  aiTitle: 'AI answers',
+  aiOff: 'Disabled',
+  aiIntro: 'A button in the comment box that reads the article and suggests an answer. You check it, pick the headline type and post.',
+  aiHowKey: 'How do I get a key?',
+  aiHowSignIn: 'How do I connect?',
+  aiStepsGemini: `Open [Google AI Studio](https://aistudio.google.com/apikey) and sign in with your Google account.
+Accept the terms if they appear. A key may already be waiting for you there.
+If there is no key, click "Create API key". You don't need a credit card.
+Copy the key, paste it here and click "Connect".`,
+  aiStepsOpenRouter: `Click "Sign in with OpenRouter". An OpenRouter window opens.
+Sign in or create an account. You don't need to buy credit.
+Approve the connection. The suggested spending limit is $1, and you can change it.
+The window closes and the extension is connected. If a message says your privacy settings block the model, allow free models in the [privacy settings](https://openrouter.ai/settings/privacy).`,
+  aiStepsOpenAi: `Sign in to [OpenAI's developer site](https://platform.openai.com/api-keys). You may be asked to verify a phone number.
+Check that you have credit on the [billing page](https://platform.openai.com/settings/organization/billing/overview). It's billed separately from ChatGPT.
+On the [keys page](https://platform.openai.com/api-keys), create a new key and copy it right away.
+Paste the key here and click "Connect".`,
+  aiStepsClaude: `Sign in to the [Claude Console](https://platform.claude.com/keys/api-keys). It's a separate account from claude.ai.
+Check that you have credit on the [billing page](https://platform.claude.com/settings/billing).
+On the [keys page](https://platform.claude.com/keys/api-keys), click "Create key". If it offers other ways to connect, choose "Somewhere else".
+Under "Scope", choose a workspace, not "Organization".
+Copy the key right away, as it's shown only once. Paste it here and click "Connect".`,
+  aiStepsGrok: `Sign in to the [Grok Console](https://console.x.ai). It's billed separately from a Grok subscription.
+Buy credit on the [billing page](https://console.x.ai/team/default/billing).
+Create a key on the [keys page](https://console.x.ai/team/default/api-keys) and copy it.
+Paste the key here and click "Connect".`,
+  aiKey: '{name} key',
+  aiSignIn: 'Sign in with {name}',
+  aiSigningIn: 'Continue in the window that opened…',
+  aiKeyConnect: 'Connect',
+  aiKeyReady: '{name} is connected.',
+  aiKeyWorks: 'The key works.',
+  aiKeyTest: 'Test',
+  aiKeyRemove: 'Remove key',
+  aiChecking: 'Checking…',
+  aiPrivacy: 'The key is kept only in this browser. When you click the button, the headline and the article text are sent directly to {company}, not to us.',
+  aiNoteGemini: 'The key is free. Free use has a daily limit, and Google uses the data to improve its products. Google\'s terms require you to be 18 or older, and to turn on billing in Europe and the UK.',
+  aiNotePaid: "Use is paid, through your account with the service. A regular chat subscription doesn't always include it. We haven't tested its answers in Hebrew yet.",
+  aiNoteOpenRouter: "No key to copy; you must be 18 or older. Without credit in your account you get a free model, up to 50 answers a day, and whoever runs it may use the data. If you bought credit, answers come from Gemini and cost about a tenth of a cent each. In our test the free model answered well in Hebrew, but it's slower and sometimes busy.",
+  aiFill: 'Suggest an answer with AI',
+  aiWorking: 'The AI is reading the article and thinking…',
+  aiCheckIt: 'Written by AI. Check it before posting. Your comment will be marked "With AI".',
+  aiLabel: 'With AI',
+  aiLabelHint: 'The author started from an answer suggested by AI.',
+  aiUndo: 'Undo',
+  aiBadKey: "The key wasn't accepted. Check that it was copied in full, or connect again in Settings.",
+  aiLimit: "You've reached the AI usage limit, or your account is out of credit.",
+  aiBusy: 'The AI service is busy. Try again in a moment.',
+  aiOffline: "Can't reach the AI service.",
+  aiNotSignedIn: "Sign-in wasn't completed. Try again.",
+  aiDataPolicy: 'The privacy settings of your OpenRouter account block this model. You can change them at openrouter.ai/settings/privacy.',
+  aiNoPage: "Couldn't read the page. Reload it and try again.",
+  aiNoArticle: 'Not enough text on the page. The article may be for subscribers only.',
+  aiNoAnswer: "The AI didn't find an answer in the article.",
   headlineClicked: 'Headline that led here',
   navHome: 'Home',
   navComments: 'All comments',

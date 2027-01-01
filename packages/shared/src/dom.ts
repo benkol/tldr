@@ -38,6 +38,7 @@ export function clear(node: Element): void {
 const ICONS = {
   mail: '<rect x="2.5" y="4.5" width="15" height="11" rx="2"/><path d="m3.5 6 6.5 5 6.5-5"/>',
   key: '<circle cx="7" cy="12.5" r="3.5"/><path d="m9.5 10 6-6m-2 2 2 2m-4 0 1.5 1.5"/>',
+  sparkle: '<path d="M8 4.5 9.6 9l4.4 1.5L9.6 12 8 16.5 6.4 12 2 10.5 6.4 9Z"/><path d="M15 2.5v5M12.5 5h5"/>',
   search: '<circle cx="8.5" cy="8.5" r="5"/><path d="m12.5 12.5 4 4"/>',
 } as const;
 

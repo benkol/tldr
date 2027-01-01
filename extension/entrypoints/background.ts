@@ -364,7 +364,7 @@ async function handle(msg: Msg, tabId?: number): Promise<unknown> {
     }
     case 'post': {
       const res = await api<{ hash: string }>('/comments', {
-        body: { url: msg.url, title: msg.title, clickedTitle: msg.clickedTitle, type: msg.commentType, body: msg.body },
+        body: { url: msg.url, title: msg.title, clickedTitle: msg.clickedTitle, type: msg.commentType, body: msg.body, ai: msg.ai },
       });
       // Bucket first: saving the hit makes open pages look the article up again.
       await dropBucket(res.hash);
@@ -372,7 +372,7 @@ async function handle(msg: Msg, tabId?: number): Promise<unknown> {
       return { hash: res.hash };
     }
     case 'edit': {
-      await api(`/comments/${msg.id}`, { method: 'PATCH', body: { type: msg.commentType, body: msg.body } });
+      await api(`/comments/${msg.id}`, { method: 'PATCH', body: { type: msg.commentType, body: msg.body, ai: msg.ai } });
       const h = await hashOf(msg.url);
       if (h) await dropBucket(h);
       return null;

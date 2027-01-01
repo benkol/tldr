@@ -18,6 +18,7 @@ import { el } from '@tldr/shared/dom';
 import { IS_DEV, SITE_BASE, getSettings, isDisabled, langOf, send } from '../lib/client';
 import type { PageInfo, Settings } from '../lib/messages';
 import { COMMENT_CSS, TOKENS, TOKENS_DARK, logoSvg } from '../lib/styles';
+import { articleText } from '../lib/ai/article-text';
 import { clickedHeadline } from '../lib/headline';
 import { MarkerLayer } from '../lib/markers';
 import { renderList } from '../lib/ui';
@@ -64,10 +65,14 @@ export default defineContentScript({
     // Our own website already shows the notes.
     if (location.origin === new URL(SITE_BASE).origin) return;
 
-    // Popup asks the page which article it is.
-    browser.runtime.onMessage.addListener((msg: { type?: string }, _sender, sendResponse: (r: PageInfo) => void) => {
+    // Popup asks the page which article it is, and for its text when the user wants an AI answer.
+    browser.runtime.onMessage.addListener((msg: { type?: string }, _sender, sendResponse: (r: PageInfo | string) => void) => {
       if (msg?.type === 'getPageInfo') {
         sendResponse(pageInfo());
+        return true;
+      }
+      if (msg?.type === 'getArticleText') {
+        sendResponse(articleText());
         return true;
       }
       return undefined;

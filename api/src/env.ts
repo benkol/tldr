@@ -46,6 +46,7 @@ export interface CommentRow {
   type: string;
   body: string;
   clicked_title: string | null;
+  ai: number;
   up: number;
   down: number;
   score: number;

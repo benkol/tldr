@@ -14,9 +14,10 @@ export interface CommentJoinRow {
   score: number;
   created_at: number;
   nickname: string | null;
+  ai: number;
 }
 
-export const COMMENT_SELECT = `c.id, c.type, c.body, c.up, c.down, c.score, c.created_at, u.nickname`;
+export const COMMENT_SELECT = `c.id, c.type, c.body, c.up, c.down, c.score, c.created_at, c.ai, u.nickname`;
 
 export function toPublic(r: CommentJoinRow): PublicComment {
   return {
@@ -28,6 +29,7 @@ export function toPublic(r: CommentJoinRow): PublicComment {
     score: r.score,
     createdAt: r.created_at,
     author: r.nickname ?? null,
+    ai: r.ai === 1,
   };
 }
 

@@ -2,6 +2,7 @@
 //   1. npm run dev:api                (API + site on :8787, local D1)
 //   2. node scripts/seed-dev.mjs      (once, on a fresh local DB)
 //   3. node scripts/e2e.mjs           (builds the dev extension, drives Edge or Chrome)
+import { createHash } from 'node:crypto';
 import { execSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import { readFile, mkdtemp } from 'node:fs/promises';
@@ -251,6 +252,211 @@ try {
   check((await all.locator('.comment').allTextContents()).filter((x) => x.includes('לא תאמינו מה קרה בסוף')).length === 1, 'comments page shows the clicked headline');
   await all.screenshot({ path: path.join(os.tmpdir(), 'tldr-e2e-comments.png') });
   await all.close();
+
+  // --- AI answers, with a stand-in for Google's service ---
+  const aiArticle = await context.newPage();
+  await aiArticle.goto(`${FIX}/ai-article.html`);
+  await aiArticle.bringToFront();
+  const [{ id: aiTab }] = await ext.evaluate(() => chrome.tabs.query({ active: true, currentWindow: true }));
+  const openAiPopup = async () => {
+    const p = await context.newPage();
+    await p.addInitScript(({ id, url }) => {
+      chrome.tabs.query = async () => [{ id, url, title: '' }];
+    }, { id: aiTab, url: aiArticle.url() });
+    await p.goto(`chrome-extension://${extId}/popup.html`);
+    await p.locator('form button[type=submit]').waitFor();
+    return p;
+  };
+  const off = await openAiPopup();
+  check((await off.locator('.ai-btn').count()) === 0, 'AI: off by default, no button in the popup');
+  await off.close();
+
+  const KEY = 'e2e-good-key';
+  const asked = [];
+  let replies = [];
+  const answerWith = (answer) => ({ status: 200, json: { candidates: [{ content: { parts: [{ text: JSON.stringify(answer) }] } }] } });
+  await context.route('https://generativelanguage.googleapis.com/**', (route) => {
+    const req = route.request();
+    const key = req.headers()['x-goog-api-key'];
+    if (key !== KEY) return route.fulfill({ status: 400, json: { error: { details: [{ reason: 'API_KEY_INVALID' }] } } });
+    if (req.method() === 'GET') return route.fulfill({ json: {} });
+    asked.push({ url: req.url(), body: req.postDataJSON() });
+    return route.fulfill(replies.shift());
+  });
+  const options = await context.newPage();
+  await options.goto(`chrome-extension://${extId}/options.html`);
+  check((await options.locator('#ai').inputValue()) === '', 'AI: Disabled is selected in settings');
+  await options.locator('#ai').selectOption('gemini');
+  const noKey = await openAiPopup();
+  check((await noKey.locator('.ai-btn').count()) === 0, 'AI: no button until a key is connected');
+  await noKey.close();
+  const keyInput = options.locator('.ai-connection input');
+  for (const [lang, name] of [['he', 'he'], ['en', 'en']]) {
+    await options.locator('select').first().selectOption(lang);
+    await options.waitForFunction((l) => document.documentElement.lang === l, lang);
+    for (const id of ['gemini', 'openrouter', 'openai', 'claude', 'grok']) {
+      await options.locator('#ai').selectOption(id);
+      const how = options.locator('.how-to');
+      await how.locator(`a[href*="${{ gemini: 'aistudio', openrouter: 'openrouter', openai: 'openai', claude: 'claude', grok: 'x.ai' }[id]}"]`).first().waitFor({ state: 'attached' });
+      await how.locator('summary').click();
+      const steps = await how.locator('li').allTextContents();
+      check(steps.length >= 4 && !steps.some((s) => /[[\]]|https:/.test(s)) && (await how.locator('li').first().isVisible()), `AI: steps for connecting ${id} (${name})`);
+      await options.screenshot({ path: path.join(os.tmpdir(), `tldr-e2e-how-${id}-${name}.png`), fullPage: true });
+    }
+  }
+  await options.locator('#ai').selectOption('gemini');
+  await options.locator('.how-to a[href*="aistudio"]').first().waitFor({ state: 'attached' });
+  await keyInput.fill('wrong');
+  await keyInput.press('Enter');
+  await options.locator('.ai-connection .error').waitFor();
+  check((await keyInput.count()) === 1, 'AI: a wrong key is refused');
+  await options.screenshot({ path: path.join(os.tmpdir(), 'tldr-e2e-ai-options.png'), fullPage: true });
+  await keyInput.fill(KEY);
+  await keyInput.press('Enter');
+  await keyInput.waitFor({ state: 'detached' });
+  check(!JSON.stringify(await ext.evaluate(() => chrome.storage.local.get())).includes(KEY), "AI: the key is not in the storage that web pages' scripts can read");
+
+  const ai = await openAiPopup();
+  const box = ai.locator('form textarea');
+  await box.fill('טיוטה שלי');
+  replies = [{ status: 503, json: {} }, answerWith({ fact: 'x', verdict: 'clickbait', short: 'נקניקיות' })];
+  const spinner = () => ai.locator('.ai-btn').evaluate((b) => getComputedStyle(b, '::after').animationName);
+  await ai.locator('.ai-btn').click();
+  // The first reply is "busy", so there's a second of waiting to look at.
+  const spinning = await spinner();
+  const round = await ai.locator('.ai-btn').evaluate((b) => { const s = getComputedStyle(b, '::after'); return s.width === s.height; });
+  await ai.locator('.type-opt').first().click();
+  const locked = (await box.isDisabled()) && (await ai.locator('form button[type=submit]').isDisabled());
+  await ai.locator('.types input:checked').evaluate((i) => { i.checked = false; i.dispatchEvent(new Event('change')); });
+  await ai.screenshot({ path: path.join(os.tmpdir(), 'tldr-e2e-ai-thinking.png') });
+  await ai.locator('.ai-status .link').waitFor();
+  check(locked && (await box.isEnabled()), 'AI: the text box and the post button are locked while it works');
+  check(round && spinning === 'ai-spin' && (await spinner()) === 'none', 'AI: a round spinner shows until the answer arrives');
+  check((await box.inputValue()) === 'נקניקיות' && asked.length === 2, 'AI: fills the box, trying again when the service is busy');
+  check((await ai.locator('.types input:checked').count()) === 0 && (await ai.locator('form button[type=submit]').isDisabled()), 'AI: the headline type is left to the user');
+  const sent = asked[1].body.contents[0].parts[0].text;
+  check(['<headline>\nהמאכל הפופולרי', 'מחקר חדש בדק', 'של נקניקיות קשורה', 'חמשת אלפים'].every((x) => sent.includes(x)), 'AI: gets the headline, the line under it and the article');
+  check(!['תפריט', 'קראו גם', 'מוסתר', 'תגובת גולש'].some((x) => sent.includes(x)), 'AI: does not get menus, links, hidden text or comments');
+  check(!asked[1].url.includes(KEY) && !sent.includes(FIX), "AI: the key and the page's address are not in the request's address or text");
+  await ai.screenshot({ path: path.join(os.tmpdir(), 'tldr-e2e-ai-popup.png') });
+  await ai.locator('.ai-status .link').click();
+  check((await box.inputValue()) === 'טיוטה שלי', "AI: undo brings back the user's text");
+  for (const [reply, label] of [
+    [answerWith({ fact: '', verdict: 'unknown', short: '' }), 'no answer found'],
+    [{ status: 429, json: {} }, 'usage limit'],
+  ]) {
+    replies = [reply];
+    await ai.locator('.ai-btn').click();
+    await ai.locator('.ai-status.error').waitFor();
+    check((await box.inputValue()) === 'טיוטה שלי', `AI: ${label} shows a message and keeps the text (${await ai.locator('.ai-status').textContent()})`);
+  }
+  const postAi = async (p, edit) => {
+    replies = [answerWith({ fact: 'x', verdict: 'clickbait', short: 'נקניקיות' })];
+    await p.locator('.ai-btn').click();
+    await p.locator('.ai-status .link').waitFor();
+    await edit(p.locator('form textarea'));
+    await p.locator('.type-opt').first().click();
+    await p.locator('form button[type=submit]').click();
+    await p.locator('.tl-item').waitFor();
+  };
+  // The label follows where the text came from: typed anew after clearing the box, it's the user's own.
+  await postAi(ai, async (b) => { await b.fill(''); await b.fill('כתבתי לבד'); });
+  check((await ai.locator('.tl-ai').count()) === 0, 'AI: no label on text typed after clearing the answer');
+  ai.on('dialog', (d) => d.accept());
+  await ai.locator('.tl-link').last().click();
+  await ai.locator('form textarea').waitFor();
+  await postAi(ai, (b) => b.fill('נקניקיות, לפי מחקר'));
+  check((await ai.locator('.tl-item .tl-ai').count()) === 1, 'AI: a comment that started from an answer is labelled');
+  await ai.screenshot({ path: path.join(os.tmpdir(), 'tldr-e2e-ai-label.png') });
+  const site1 = await context.newPage();
+  await site1.goto(`${API}/comments/`);
+  await site1.locator('.comment').first().waitFor();
+  check((await site1.locator('.comment').first().locator('.ai-label').count()) === 1, 'AI: the label shows on the website');
+  await site1.screenshot({ path: path.join(os.tmpdir(), 'tldr-e2e-ai-site.png') });
+  await site1.close();
+  await ai.locator('.tl-link').last().click(); // delete, so the next run can post again
+  await ai.locator('form textarea').waitFor();
+  await ai.close();
+  await options.locator('.ai-connection button').last().click();
+  await keyInput.waitFor();
+
+  for (const [id, host, reply, header] of [
+    ['openai', 'api.openai.com', { output: [{ type: 'reasoning' }, { type: 'message', content: [{ type: 'output_text', text: '{"fact":"x","verdict":"clickbait","short":"נקניקיות"}' }] }] }, 'authorization'],
+    ['claude', 'api.anthropic.com', { content: [{ type: 'thinking', thinking: '' }, { type: 'text', text: '{"fact":"x","verdict":"clickbait","short":"נקניקיות"}' }] }, 'x-api-key'],
+    ['grok', 'api.grok.com', { output: [{ type: 'reasoning' }, { type: 'message', content: [{ type: 'output_text', text: '{"fact":"x","verdict":"clickbait","short":"נקניקיות"}' }] }] }, 'authorization'],
+  ]) {
+    const calls = [];
+    await context.route(`https://${host}/**`, (route) => {
+      const req = route.request();
+      calls.push({ key: req.headers()[header], body: req.postData() ?? '' });
+      return route.fulfill({ json: req.method() === 'GET' ? {} : reply });
+    });
+    await options.locator('#ai').selectOption(id);
+    await keyInput.waitFor();
+    await keyInput.fill(KEY);
+    await keyInput.press('Enter');
+    await keyInput.waitFor({ state: 'detached' });
+    const p = await openAiPopup();
+    await p.locator('.ai-btn').click();
+    await p.locator('.ai-status .link').waitFor();
+    check((await p.locator('form textarea').inputValue()) === 'נקניקיות' && calls.length === 2 && calls.every((c) => c.key?.endsWith(KEY)) && calls[1].body.includes('נקניקיות'), `AI: ${id} answers with its own key`);
+    await p.close();
+  }
+  await options.locator('.ai-connection button').last().click();
+  await keyInput.waitFor();
+
+  // OpenRouter: a stand-in for its sign-in window, which the browser opens outside the test's reach.
+  let freeTier = true;
+  const orCalls = [];
+  let exchange;
+  await context.route('https://openrouter.ai/api/v1/**', (route) => {
+    const req = route.request();
+    if (req.url().endsWith('/auth/keys')) {
+      exchange = req.postDataJSON();
+      return route.fulfill({ json: { key: KEY } });
+    }
+    if (req.headers().authorization !== `Bearer ${KEY}`) return route.fulfill({ status: 401, json: {} });
+    if (req.url().endsWith('/key')) return route.fulfill({ json: { data: { is_free_tier: freeTier } } });
+    orCalls.push(req.postDataJSON());
+    if (freeTier && orCalls.length === 1) return route.fulfill({ status: 429, json: { error: { metadata: { raw: 'model is temporarily rate-limited upstream' } } } });
+    const content = freeTier ? '**fact:** x\n\nverdict: clickbait\n\nshort: לפי אח"מ: עד 16 ק"מ' : '{"fact":"x","verdict":"clickbait","short":"נקניקיות"}';
+    return route.fulfill({ json: { choices: [{ message: { content } }] } });
+  });
+  const signInWith = (mode) => options.evaluate((m) => {
+    chrome.identity.launchWebAuthFlow = async ({ url }) => {
+      window.authUrl = url;
+      if (m === 'close') throw new Error('The user did not approve access.');
+      const q = new URL(url).searchParams;
+      return `${q.get('callback_url')}?code=c1&state=${m === 'forged' ? 'x' : q.get('state')}`;
+    };
+  }, mode);
+  await options.locator('#ai').selectOption('openrouter');
+  const connectOr = options.locator('.ai-connection button.primary');
+  for (const mode of ['close', 'forged']) {
+    await signInWith(mode);
+    await connectOr.click();
+    await options.locator('.ai-connection .error').waitFor();
+    check(exchange === undefined && (await connectOr.isEnabled()), `AI: OpenRouter sign-in, ${mode === 'close' ? 'window closed' : 'reply to another request'}: not connected`);
+  }
+  await options.screenshot({ path: path.join(os.tmpdir(), 'tldr-e2e-ai-openrouter.png'), fullPage: true });
+  await signInWith('ok');
+  await connectOr.click();
+  await connectOr.waitFor({ state: 'detached' });
+  const authQ = new URL(await options.evaluate(() => window.authUrl)).searchParams;
+  check(authQ.get('callback_url') === `https://${extId}.chromiumapp.org/` && authQ.get('code_challenge') === createHash('sha256').update(exchange.code_verifier).digest('base64url'), 'AI: OpenRouter sign-in returns to the extension, and only it can use the code');
+  for (const free of [true, false]) {
+    freeTier = free;
+    const p = await openAiPopup();
+    await p.locator('.ai-btn').click();
+    await p.locator('.ai-status .link').waitFor();
+    check((await p.locator('form textarea').inputValue()) === (free ? 'לפי אח"מ: עד 16 ק"מ' : 'נקניקיות') && orCalls.length === (free ? 2 : 3) && orCalls.at(-1).models.every((m) => /free$/.test(m)) === free, `AI: OpenRouter ${free ? 'without credit uses only free models, tries again when busy and keeps quote marks' : 'with credit uses the tested model'}`);
+    await p.close();
+  }
+  await options.locator('.ai-connection button').last().click();
+  await connectOr.waitFor();
+  const gone = await openAiPopup();
+  check((await gone.locator('.ai-btn').count()) === 0, 'AI: removing the key removes the button');
+  for (const p of [gone, options, aiArticle]) await p.close();
 
   const signIn = await send({ type: 'signIn', provider: 'dev', devUser: `e2e-${Date.now()}` });
   check(signIn.ok && signIn.data.signedIn, `dev sign-in through identity.launchWebAuthFlow${signIn.ok ? '' : ` (${signIn.error})`}`);

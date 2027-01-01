@@ -25,6 +25,8 @@ export interface PublicComment {
   createdAt: number;
   /** null = anonymous or no nickname yet. */
   author: string | null;
+  /** The author started from an answer suggested by AI. */
+  ai: boolean;
 }
 
 /** A comment as seen by a specific viewer. */

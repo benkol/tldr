@@ -119,6 +119,24 @@ describe('comments', () => {
     expect((await stored()).results.map((r) => r.clicked_title)).toEqual([null, null]);
   });
 
+  it('marks comments that started from an AI answer, and keeps the mark when they are edited', async () => {
+    const url = `https://www.ynet.co.il/news/article/ai${Date.now()}`;
+    const [a, b] = [device(), device()];
+    const withAi = await json('/comments', { device: a, body: { url, type: 'clickbait', body: 'From AI', ai: true } });
+    const byHand = await json('/comments', { device: b, body: { url, type: 'clickbait', body: 'By hand', ai: 'yes' } });
+    expect([withAi.data.comment.ai, byHand.data.comment.ai]).toEqual([true, false]);
+    const marks = async () => {
+      const { hash } = withAi.data;
+      const { data } = await json<BucketPayload>(`/bucket/${hash.slice(0, 3)}`);
+      return Object.fromEntries(data.articles[hash].map((c) => [c.body, c.ai]));
+    };
+    expect(await marks()).toEqual({ 'From AI': true, 'By hand': false });
+    const edit = (id: string, dev: string, body: object) => json(`/comments/${id}`, { method: 'PATCH', device: dev, body });
+    expect((await edit(withAi.data.comment.id, a, { body: 'Edited' })).status).toBe(200);
+    expect((await edit(byHand.data.comment.id, b, { body: 'Now AI', ai: true })).status).toBe(200);
+    expect(await marks()).toEqual({ Edited: true, 'Now AI': true });
+  });
+
   it('validates input', async () => {
     const d = device();
     const bad = [

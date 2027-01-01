@@ -2,15 +2,20 @@ import type { ArticlePayload, CommentType, Me, PublicComment, ReportReason } fro
 
 export type DisplayMode = 'badge' | 'inline' | 'tooltip';
 
+/** AI services the user can connect with their own key. */
+export type AiProvider = 'gemini' | 'openrouter' | 'openai' | 'claude' | 'grok';
+
 export interface Settings {
   /** null = follow the browser language */
   lang: 'he' | 'en' | null;
   mode: DisplayMode;
   minScore: number;
   disabledSites: string[];
+  /** null = AI answers are off */
+  ai: AiProvider | null;
 }
 
-export const DEFAULT_SETTINGS: Settings = { lang: null, mode: 'badge', minScore: -5, disabledSites: [] };
+export const DEFAULT_SETTINGS: Settings = { lang: null, mode: 'badge', minScore: -5, disabledSites: [], ai: null };
 
 export type Provider = 'google' | 'facebook' | 'email' | 'dev';
 
@@ -32,8 +37,8 @@ export type Msg =
   | { type: 'clicked'; url: string; title: string }
   | { type: 'clickedTitle'; urls: string[] }
   | { type: 'forgetClicked'; urls: string[] }
-  | { type: 'post'; url: string; title: string | null; clickedTitle?: string | null; commentType: string; body: string }
-  | { type: 'edit'; id: string; commentType?: string; body?: string; url: string }
+  | { type: 'post'; url: string; title: string | null; clickedTitle?: string | null; commentType: string; body: string; ai?: boolean }
+  | { type: 'edit'; id: string; commentType?: string; body?: string; ai?: boolean; url: string }
   | { type: 'delete'; id: string; url: string }
   | { type: 'vote'; id: string; value: -1 | 0 | 1; url?: string }
   | { type: 'report'; id: string; reason: ReportReason }
